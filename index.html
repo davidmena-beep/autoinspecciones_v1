@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B2E59">
 <title>Autoinspección · Aseguradora del Sur</title>
+<!-- VERSIÓN V23 · 28/11/2026 · cada paso (mapa y documentos) usa su configuración de captura: guía y marco, orientación, texto, zona objetivo, validaciones activas y las que bloquean -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -322,10 +323,14 @@ document.addEventListener('change', ev => { const el = ev.target; if (el.dataset
 document.addEventListener('input', ev => { const el = ev.target; if (el.dataset && el.dataset.ex != null) { const e = extrasDe()[+el.dataset.ex]; if (e) { e[el.dataset.k] = el.value; guardar(); } } });
 // ---------- Guías ----------
 function guiaDe(id) {
-  // Experiencia: todas las fotos del vehículo o equipo en horizontal; documentos en vertical, al final.
-  if (id.startsWith('doc_')) return { tipo: 'documento', orient: 'vertical' };
+  // V23 · 28/11/2026: cada paso usa SU configuración de captura (Formularios › Pasos de foto · SIRIUS_CAPTURA.configurablePorPaso):
+  // tipo de guía y marco, orientación, texto de ayuda, zona objetivo, validaciones activas y cuáles bloquean el disparador.
+  // Sin configuración: lo de siempre (fotos del vehículo o equipo en horizontal; documentos en vertical con el marco de documento).
+  if (id.startsWith('doc_')) { const c = window.cxGuiaDoc ? window.cxGuiaDoc(id) : null; return c || { tipo: 'documento', orient: 'vertical' }; }
   const p = pasoDe(id) || { guia: { tipo: 'libre' } };
-  return Object.assign({ orient: 'horizontal', ocr: p.ocr || null, ayuda: !!p.ayuda, texto: p.texto || null }, p.guia);
+  const g = Object.assign({ orient: p.orient || 'horizontal', ocr: p.ocr || null, ayuda: !!p.ayuda, texto: p.texto || null, zona: p.zona || null, activas: p.activas || null, bloquean: p.bloquean || null }, p.guia);
+  if (g.activas && g.activas.indexOf('lectura') < 0) g.ocr = null;   // «Lectura» apagada en el paso: la app no lee el dato en el celular
+  return g;
 }
 function svgGuia(g) {
   if (g.tipo === 'silueta') { const base = g.vista.indexOf('lateral') === 0 ? 'lateral' : g.vista, vb = T().vbs[base], d = T().contorno[base], izq = g.vista === 'lateral_izq';
@@ -335,13 +340,13 @@ function svgGuia(g) {
     return '<svg viewBox="' + caja.join(' ') + '" preserveAspectRatio="xMidYMid meet">' + (izq ? '<g transform="translate(' + vb[2] + ',0) scale(-1,1)">' + path + '</g>' : path) + '</svg>'; }
   const k = '<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M20,45 L20,20 L45,20"/><path d="M255,20 L280,20 L280,45"/><path d="M280,135 L280,160 L255,160"/><path d="M45,160 L20,160 L20,135"/></g>';
   const t = (s, y) => '<text x="150" y="' + y + '" fill="#fff" font-size="12" text-anchor="middle" font-family="Mulish,Arial" font-weight="800">' + s + '</text>';
-  if (g.tipo === 'placa') return '<svg viewBox="0 0 300 180">' + k + '<rect x="70" y="60" width="160" height="58" rx="7" fill="none" stroke="#7fe0b8" stroke-width="3"/>' + t('PLACA AQUÍ', 140) + '</svg>';
-  if (g.tipo === 'franja') return '<svg viewBox="0 0 300 180">' + k + '<rect x="30" y="72" width="240" height="36" rx="6" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="7 5"/>' + t('El número completo en la franja', 132) + '</svg>';
-  if (g.tipo === 'documento') return '<svg viewBox="0 0 300 180"><rect x="30" y="30" width="240" height="120" rx="12" fill="#ffffff10"/>' + k + t('Documento dentro del marco', 96) + '</svg>';
-  if (g.tipo === 'circulo') return '<svg viewBox="0 0 300 180">' + k + '<circle cx="150" cy="90" r="58" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="7 5"/>' + t('El neumático completo', 170) + '</svg>';
-  if (g.tipo === 'tablero') return '<svg viewBox="0 0 300 180">' + k + '<path d="M40,140 C70,40 230,40 260,140" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="7 5"/><rect x="115" y="112" width="70" height="22" rx="4" fill="none" stroke="#7fe0b8" stroke-width="2.6"/>' + t('KILOMETRAJE U HORÓMETRO', 160) + '</svg>';
-  if (g.tipo === 'cerca') return '<svg viewBox="0 0 300 180">' + k + '<circle cx="150" cy="90" r="42" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="7 5"/>' + t('El detalle al centro · a 50 cm', 160) + '</svg>';
-  return '<svg viewBox="0 0 300 180">' + k + '</svg>';
+  if (g.tipo === 'placa') return '<svg viewBox="0 0 300 180">' + k + '<rect x="70" y="60" width="160" height="58" rx="7" fill="none" stroke="#7fe0b8" stroke-width="3"/>' + t(g.zona || 'PLACA AQUÍ', 140) + '</svg>';
+  if (g.tipo === 'franja') return '<svg viewBox="0 0 300 180">' + k + '<rect x="30" y="72" width="240" height="36" rx="6" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="7 5"/>' + t(g.zona || 'El número completo en la franja', 132) + '</svg>';
+  if (g.tipo === 'documento') return '<svg viewBox="0 0 300 180"><rect x="30" y="30" width="240" height="120" rx="12" fill="#ffffff10"/>' + k + t(g.zona || 'Documento dentro del marco', 96) + '</svg>';
+  if (g.tipo === 'circulo') return '<svg viewBox="0 0 300 180">' + k + '<circle cx="150" cy="90" r="58" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="7 5"/>' + t(g.zona || 'El neumático completo', 170) + '</svg>';
+  if (g.tipo === 'tablero') return '<svg viewBox="0 0 300 180">' + k + '<path d="M40,140 C70,40 230,40 260,140" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="7 5"/><rect x="115" y="112" width="70" height="22" rx="4" fill="none" stroke="#7fe0b8" stroke-width="2.6"/>' + t(g.zona || 'KILOMETRAJE U HORÓMETRO', 160) + '</svg>';
+  if (g.tipo === 'cerca') return '<svg viewBox="0 0 300 180">' + k + '<circle cx="150" cy="90" r="42" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="7 5"/>' + t(g.zona || 'El detalle al centro · a 50 cm', 160) + '</svg>';
+  return '<svg viewBox="0 0 300 180">' + k + (g.zona ? t(g.zona, 96) : '') + '</svg>';   // marco libre: solo esquinas (y la zona objetivo, si el paso la tiene)
 }
 const TEXTOS = { frente: 'Ponte de frente, a unos 3 pasos.', posterior: 'Ponte detrás, a unos 3 pasos.', lateral: 'Aléjate hasta que el vehículo entero quepa en el contorno.', placa: 'La placa dentro del recuadro, sin reflejo.', franja: 'El número completo dentro de la franja.', libre: 'Centra lo que se pide en el marco.', documento: 'Sobre una superficie plana, sin dedos encima.', cerca: 'Toma de cerca, de frente, con tu mano o una tarjeta como referencia.', circulo: 'El neumático completo dentro del círculo.', tablero: 'Enciende el motor: que se lea el kilometraje u horómetro.' };
 function textoDe(g) { if (g.texto) return g.texto; if (g.tipo === 'silueta') return TEXTOS[g.vista.indexOf('lateral') === 0 ? 'lateral' : g.vista] || TEXTOS.libre; return TEXTOS[g.tipo] || TEXTOS.libre; }
@@ -696,7 +701,7 @@ async function abrirCamara(id, modo, sinAyuda) {
       const mIn = sIn / Math.max(1, nIn), mOut = sOut / Math.max(1, nOut), lapVar = lS2 / Math.max(1, nL) - Math.pow(lS / Math.max(1, nL), 2), eD = edges / Math.max(1, nIn), hiP = hi / Math.max(1, nIn);
       est.luz = mean < 55 ? ['wa', 'Busca más luz'] : (clip / (N * M) > .22 || mean > 222) ? ['wa', 'Hay demasiada luz'] : (mOut - mIn > 55 && mIn < 95) ? ['wa', 'Evita el sol de frente'] : ['ok', 'Luz'];
       est.nitidez = orient.mov > 1.4 ? ['wa', 'Mantén el celular quieto'] : lapVar < 70 ? ['wa', 'Enfocando…'] : ['ok', 'Nitidez'];
-      est.reflejo = (g.tipo === 'documento' || g.tipo === 'placa') ? (hiP > .08 ? ['wa', 'Reflejo: inclina un poco'] : ['ok', 'Sin reflejo']) : null;
+      est.reflejo = (g.tipo === 'documento' || g.tipo === 'placa' || (g.activas && g.activas.indexOf('reflejo') >= 0)) ? (hiP > .08 ? ['wa', 'Reflejo: inclina un poco'] : ['ok', 'Sin reflejo']) : null;
       if (g.tipo === 'silueta') {
         if (detector && !detOcup && video.readyState >= 2) { detOcup = true; const dc = virt ? document.createElement('canvas') : null; if (dc) pintarV(dc, 480, Math.round(480 * H / W), r); const kx = dc ? W / dc.width : 0, ky = dc ? H / dc.height : 0; detector.detect(dc || video, 5, .35).then(res => { detOcup = false; const v = res.filter(o => ['car', 'truck', 'bus', 'motorcycle'].indexOf(o.class) >= 0).sort((a1, b1) => b1.bbox[2] * b1.bbox[3] - a1.bbox[2] * a1.bbox[3])[0]; ultimaDet = v ? (dc ? { b: v.bbox, k: [kx, ky] } : { b: v.bbox }) : null; }).catch(() => { detOcup = false; }); }
         const det = div.querySelector('#det');
@@ -712,8 +717,10 @@ async function abrirCamara(id, modo, sinAyuda) {
   }
   function pintar() {
     const c = div.querySelector('#chips'); if (!c) return;
+    if (g.activas && modo !== 'video') ['orientacion', 'encuadre', 'luz', 'nitidez', 'reflejo'].forEach(k => { if (g.activas.indexOf(k) < 0) est[k] = null; });   // V23: solo las validaciones activas del paso
     const ROT = { orientacion: pideH ? 'Horizontal' : 'Vertical', encuadre: 'Encuadre', luz: 'Luz', nitidez: 'Nitidez', reflejo: 'Reflejo' }; c.innerHTML = ['orientacion', 'encuadre', 'luz', 'nitidez', 'reflejo'].filter(k => est[k]).map(k => '<span class="chip ' + est[k][0] + '" title="' + esc(est[k][1]) + '"><i>' + (est[k][0] === 'ok' ? '✓' : '!') + '</i>' + ROT[k] + '</span>').join('');
-    const bloq = ['orientacion', 'luz', 'nitidez', 'encuadre'].filter(k => est[k] && est[k][0] === 'wa'), todo = bloq.length === 0, ahora = Date.now();
+    const BLQ = (g.bloquean && modo !== 'video') ? g.bloquean : ['orientacion', 'luz', 'nitidez', 'encuadre'];   // V23: las que bloquean el disparador en este paso
+    const bloq = ['orientacion', 'luz', 'nitidez', 'encuadre', 'reflejo'].filter(k => BLQ.indexOf(k) >= 0 && est[k] && est[k][0] === 'wa'), todo = bloq.length === 0, ahora = Date.now();
     if (modo === 'video') { sh.disabled = !(est.orientacion && est.orientacion[0] === 'ok'); return; }
     if (todo) { if (!okDesde) okDesde = ahora; } else okDesde = 0;
     sh.disabled = !(todo && ahora - okDesde > 500);
@@ -902,9 +909,19 @@ if (!window.CX_TOKEN) render();
     const ocr = /placa/.test(f) && g.tipo !== 'silueta' || /exteriores_(frontal|posterior)/.test(st.id) ? 'placa' : /vin|chasis/.test(f) ? 'vin' : /km|kilometr/.test(f) ? 'km' : null;
     const valida = g.tipo === 'silueta' ? (g.vista.indexOf('lateral') === 0 ? 'lateral' : g.vista) : ocr === 'vin' ? 'vin' : ocr === 'km' ? 'km' : null;
     const q = M && M.pos && M.pos[st.id], vb = M && M.vb; const pos = q && vb ? [q[0] / vb[2], q[1] / vb[3]] : null;
+    const G = st.guia || {}, lista = (x) => Array.isArray(x) ? x.slice() : null;   // V23: configuración de captura del paso
     return { id: st.id, nombre: st.name || st.id, pos, guia: g, ocr: ocr === 'placa' && !/frontal|posterior|placa/.test(st.id) ? null : ocr, valida,
-             grupo: pos ? (st.group || 'Exterior') : 'Interior', texto: st.ayuda || (Array.isArray(st.ex) ? st.ex[0] : '') || null, ayuda: ocr === 'vin' };
+             grupo: pos ? (st.group || 'Exterior') : 'Interior', texto: G.texto || st.ayuda || (st.auto && st.auto.texto) || (Array.isArray(st.ex) ? st.ex[0] : '') || null, ayuda: ocr === 'vin',
+             orient: G.orientacion || null, zona: G.zona || null, activas: lista(G.activas), bloquean: lista(G.bloquean) };
   }
+  // V23: guía de la cámara de un documento del formulario, con la configuración de su paso (sin configuración: el marco de documento de siempre)
+  window.cxGuiaDoc = function (id) {
+    const st = ((D && D.plantilla && D.plantilla.pasos) || []).find((x) => x.id === pasoDeId(id));
+    if (!st || !st.guia || !st.guia.tipo) return null;
+    const g = guiaDePaso(st), G = st.guia, lista = (x) => Array.isArray(x) ? x.slice() : null;
+    return Object.assign({}, g, { orient: G.orientacion || 'vertical', texto: G.texto || (st.auto && st.auto.texto) || null, zona: G.zona || null,
+      activas: lista(G.activas), bloquean: lista(G.bloquean), ocr: null });
+  };
   const esDoc = (st) => (st.group || '') === 'Documentos' || /^documentos_/.test(st.id);
   // ---------- documentos: requeridos y «otros» elegidos por el cliente ----------
   const idDoc = (paso, n) => 'doc_' + paso + (n > 1 ? '__' + n : '');
