@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B2E59">
 <title>Autoinspección · Aseguradora del Sur</title>
-<!-- VERSIÓN V23 · 28/11/2026 · cada paso (mapa y documentos) usa su configuración de captura: guía y marco, orientación, texto, zona objetivo, validaciones activas y las que bloquean -->
+<!-- VERSIÓN V24 · 29/11/2026 · pasos contraídos como en la app del inspector («Ver todos los pasos»); la orientación solo con la gravedad en el plano de la pantalla (la inclinación no cuenta) -->
+<!-- V23 · 28/11/2026 · cada paso (mapa y documentos) usa su configuración de captura: guía y marco, orientación, texto, zona objetivo, validaciones activas y las que bloquean -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -83,7 +84,7 @@ html.ios-hor #enderezar{display:flex}.cam video{position:absolute;inset:0;width:
 }
 .rev{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
 .rev .bar{padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));background:#121820}.rev .meta{font-size:12px;color:#cfd8e2;margin:2px 0 8px}.rev .row{display:flex;gap:10px}.rev .row .btn{margin-top:6px}
-</style>
+.todos{margin:10px 0 4px}.todos>summary{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}.todos>summary::-webkit-details-marker{display:none}.todos>summary::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-top:-4px;transition:transform .2s}.todos[open]>summary::after{transform:rotate(-135deg);margin-top:4px}.todos h2{margin-top:14px}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -303,8 +304,14 @@ function renderMapa() {
   const docs = DOCS();
   $('#app').innerHTML = shell('<button class="btn btn3" style="width:auto;min-height:36px;margin:0 0 6px;padding:4px 0" onclick="ir(\'tipo\')">‹ Tipo: ' + esc(ROTULO_LARGO[S.tipo]) + '</button><div class="ring"><svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="' + R + '" fill="none" stroke="#e3e9f0" stroke-width="7"/><circle cx="29" cy="29" r="' + R + '" fill="none" stroke="var(--p)" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (L * pct) + ' ' + L + '" transform="rotate(-90 29 29)"/></svg><div><b>' + h + ' de ' + tot + ' fotos</b><span class="muted">' + (sig ? 'Toca un punto o sigue con el azul' : (docs.every(d => S.fotos[d[0]]) ? 'Fotos completas' : 'Faltan documentos')) + '</span></div></div>' +
     '<div class="map">' + svg + '</div><div class="legend"><span><b style="color:#1f7a5c">●</b> Hecha</span><span><b style="color:var(--p)">●</b> Siguiente</span><span>○ Pendiente</span></div>' +
-    (sig ? '<button class="btn" onclick="abrirCamara(\'' + sig + '\')">Tomar: ' + esc(nombreDe(sig)) + '</button>' : '') +
+    // V24 · 29/11/2026: como en la app del inspector, a la vista solo el siguiente paso (foto o, al terminar las fotos, el siguiente documento);
+    // todos los pasos (Exterior, Interior y Documentos) en «Ver todos los pasos», contraído (recuerda si lo abriste)
+    ((sigDoc => sig ? '<button class="btn" onclick="abrirCamara(\'' + sig + '\')">Tomar: ' + esc(nombreDe(sig)) + '</button>'
+       : sigDoc ? '<button class="btn" onclick="abrirCamara(\'' + sigDoc[0] + '\')">Tomar: ' + esc(sigDoc[1]) + '</button>' : '')(docs.find(d => !S.fotos[d[0]]))) +
+    '<details class="todos"' + (S.verPasos ? ' open' : '') + ' ontoggle="S.verPasos = this.open; guardar()"><summary class="btn btn3" style="list-style:none">Ver todos los pasos · ' + h + ' de ' + tot + '</summary>' +
+    (PASOS().some(p => p.grupo !== 'Interior') ? '<h2>Exterior</h2><div class="docs">' + PASOS().filter(p => p.grupo !== 'Interior').map(p => '<button class="doc ' + (S.fotos[p.id] ? 'ok' : '') + '" data-paso="' + p.id + '"><i>' + (S.fotos[p.id] ? '✓' : '+') + '</i>' + esc(p.nombre) + '</button>').join('') + '</div>' : '') +
     (PASOS().some(p => p.grupo === 'Interior') ? '<h2>Interior</h2><div class="docs">' + PASOS().filter(p => p.grupo === 'Interior').map(p => '<button class="doc ' + (S.fotos[p.id] ? 'ok' : '') + '" data-paso="' + p.id + '"><i>' + (S.fotos[p.id] ? '✓' : '+') + '</i>' + esc(p.nombre) + '</button>').join('') + '</div>' : '') +
+    '<h2>Documentos</h2><div class="docs">' + docs.map(([id, n]) => '<button class="doc ' + (S.fotos[id] ? 'ok' : '') + '" data-paso="' + id + '"><i>' + (S.fotos[id] ? '✓' : '+') + '</i>' + esc(n) + '</button>').join('') + '</div></details>' +
     (T().maq ? '' : '<h2>Extras</h2><div class="card" style="background:#eef5fd;margin-top:0"><b>¿Tu vehículo tiene estos extras?</b><p class="muted" style="margin:4px 0 0">Estos extras fueron declarados al solicitar el seguro. Si tu vehículo no tiene alguno, márcalo «No lo tengo»: no es obligatorio fotografiarlo y tu asesor revisará el dato. Si tiene otro que no aparece, agrégalo.</p></div>' + extrasDe().map((e, i) => { const id = idExtra(e.nombre), ok = S.fotos[id];
         const cab = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>' + esc(e.nombre) + '</b>' + (e.solicitud ? '<span class="tag o">Declarado en la solicitud</span>' : '<span class="tag w">Agregado por ti</span>') + '</div>';
         const sel = '<div style="display:flex;gap:6px;margin:8px 0"><button class="btn ' + (e.tiene === true ? '' : 'btn2') + '" style="margin:0;min-height:42px;flex:1" onclick="marcarExtra(' + i + ',true)">Lo tengo</button><button class="btn ' + (e.tiene === false ? '' : 'btn2') + '" style="margin:0;min-height:42px;flex:1" onclick="marcarExtra(' + i + ',false)">No lo tengo</button></div>';
@@ -312,7 +319,6 @@ function renderMapa() {
         const no = e.tiene === false ? '<div class="field" style="margin:6px 0"><label for="mo' + i + '">¿Por qué? (opcional)</label><select id="mo' + i + '" data-ex="' + i + '" data-k="motivo" style="width:100%;font:600 15px Mulish;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff"><option value="">Elige una opción</option>' + ['Nunca lo tuvo', 'Lo retiré', 'Está dañado', 'Otro'].map(m => '<option' + (e.motivo === m ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></div>' + (e.solicitud ? '' : '') : '';
         return '<div class="card" style="margin:8px 0;padding:12px">' + cab + sel + si + no + (e.solicitud ? '' : '<button class="btn btn3" style="margin:4px 0 0;min-height:36px" onclick="quitarExtra(' + i + ')">Quitar</button>') + '</div>'; }).join('') +
       '<div style="display:flex;gap:8px;align-items:center"><select id="nuevoExtra" style="flex:1;font:600 15px Mulish;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff"><option value="">Agregar otro extra…</option>' + CATALOGO_EXTRAS.filter(n => !extrasDe().some(e => e.nombre === n)).map(n => '<option>' + esc(n) + '</option>').join('') + '</select><button class="btn" style="width:auto;margin:0;min-height:48px" onclick="agregarExtra()">Agregar</button></div>') +
-    '<h2>Documentos</h2><div class="docs">' + docs.map(([id, n]) => '<button class="doc ' + (S.fotos[id] ? 'ok' : '') + '" data-paso="' + id + '"><i>' + (S.fotos[id] ? '✓' : '+') + '</i>' + esc(n) + '</button>').join('') + '</div>' +
     (h === tot && !extrasSinDecidir() ? '<button class="btn" onclick="ir(\'video\')">Siguiente: video de 360°</button>' : h === tot ? '<p class="muted" style="margin-top:10px">Indica si tienes cada extra para continuar.</p>' : '<button class="btn btn3" onclick="ir(\'revision\')">Ver lo que llevo</button>'));
   document.querySelectorAll('[data-paso]').forEach(el => { const f = () => abrirCamara(el.dataset.paso); el.addEventListener('click', f); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }); });
 }
@@ -467,7 +473,7 @@ setInterval(() => { try {
 let orient = { beta: null, gamma: null, mov: 0 };
 addEventListener('deviceorientation', e => { orient.beta = e.beta; orient.gamma = e.gamma; const h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.alpha != null ? 360 - e.alpha : null); if (h != null) { if (orient.rumbo != null && orient.vuelta != null) { let d = h - orient.rumbo; if (d > 180) d -= 360; if (d < -180) d += 360; orient.vuelta += d; } orient.rumbo = h; } });
 addEventListener('devicemotion', e => { const a = e.acceleration; if (a && a.x != null) orient.mov = Math.hypot(a.x, a.y, a.z); });
-function horizontalFisico() { if (orient.gamma != null && orient.beta != null) { const g = Math.abs(orient.gamma), b = Math.abs(orient.beta); if (g > 55 && b < 45) return true; if (b > 55 && g < 35) return false; } if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf('landscape') === 0; return innerWidth > innerHeight; }
+function horizontalFisico() { const f = planoFisico(); if (f) return f === 'landscape'; if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf('landscape') === 0; return innerWidth > innerHeight; }   // V24: sin la inclinación
 async function pedirSensores() { try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch (e) {} }
 // 24/11/2026 · iPhone (iOS no permite bloquear la orientación ni la pantalla completa desde una página):
 //   · fuera de la cámara, si la pantalla está horizontal, se oscurece y se pide enderezar el celular (las pantallas son verticales);
@@ -507,8 +513,13 @@ if (ES_IPHONE || ES_ANDROID_MOVIL) {   // iPhone y Android: fuera de la cámara 
 let giroModo = 'pantalla', giroPedido = null, giroPedidoEn = 0, giroNoSoporta = false;
 function giroAndroid() { return !/iPhone|iPad|iPod/.test(navigator.userAgent) && !!document.fullscreenElement && !!(screen.orientation && screen.orientation.lock); }
 function giroGestiona() { return giroAndroid() && !giroNoSoporta; }
-function giroFisico() { const g0 = orient.gamma, b0 = orient.beta; if (g0 == null || b0 == null) return null; const G = Math.abs(g0), B = Math.abs(b0);
-  if (G > 55 && B < 45) return 'landscape'; if (B > 55 && G < 35) return 'portrait'; return null; }
+// V24 · 29/11/2026: la orientación se decide SOLO con la gravedad en el plano de la pantalla (sensor de movimiento), como en la app del inspector:
+// inclinar el celular hacia adelante o atrás (apuntar arriba o abajo) no cuenta; plano o dudoso → null (se conserva la orientación anterior).
+addEventListener('devicemotion', e => { const g = e.accelerationIncludingGravity; if (g && g.x != null && g.y != null) { const k = /iPhone|iPad|iPod/.test(navigator.userAgent) ? -1 : 1; orient.gx = g.x * k; orient.gy = g.y * k; orient.gt = Date.now(); } });
+function planoFisico() { if (!orient.gt || Date.now() - orient.gt > 1500) return null;
+  const ax = Math.abs(orient.gx), ay = Math.abs(orient.gy); if (Math.max(ax, ay) < 2.5) return null;   // casi plano (documento sobre la mesa): no decide
+  if (ax > ay * 1.25) return 'landscape'; if (ay > ax * 1.25) return 'portrait'; return null; }
+function giroFisico() { return planoFisico(); }
 function giroDeseado() { if (giroModo !== 'camara-h') return 'portrait'; const f = giroFisico(); return f || giroPedido || 'portrait'; }
 function sincronizarGiro() {
   if (!giroGestiona()) return;
