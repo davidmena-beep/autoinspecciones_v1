@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B2E59">
 <title>Autoinspección · Aseguradora del Sur</title>
-<!-- VERSIÓN V25 · 30/11/2026 · como la app del inspector: «Tipo de vehículo» arriba en la pantalla de fotos (resaltado el de la solicitud o el elegido; cambiarlo borra las fotos y empieza de nuevo) y la tarjeta «Fotos y documentos» (anillo, formulario y versión, mapa con pasos numerados, «Siguiente · paso N de M», «Ver todos los pasos») (DEC-325) -->
+<!-- VERSIÓN V25.1 · 01/12/2026 · varios equipos en la misma autoinspección («Tus equipos»), como con varios vehículos: cada máquina con su recorrido, su tipo y su envío (DEC-327) -->
+<!-- V25 · 30/11/2026 · como la app del inspector: «Tipo de vehículo» arriba en la pantalla de fotos (resaltado el de la solicitud o el elegido; cambiarlo borra las fotos y empieza de nuevo) y la tarjeta «Fotos y documentos» (anillo, formulario y versión, mapa con pasos numerados, «Siguiente · paso N de M», «Ver todos los pasos») (DEC-325) -->
 <!-- V24 · 29/11/2026 · pasos contraídos como en la app del inspector («Ver todos los pasos»); la orientación solo con la gravedad en el plano de la pantalla (la inclinación no cuenta) -->
 <!-- V23 · 28/11/2026 · cada paso (mapa y documentos) usa su configuración de captura: guía y marco, orientación, texto, zona objetivo, validaciones activas y las que bloquean -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1051,15 +1052,18 @@ if (!window.CX_TOKEN) render();
   // ---------- 63 · Varios vehículos (DEC-245 y DEC-246): «Tus vehículos», un recorrido y un envío por vehículo ----------
   const MV = { activo: false, cur: '', lista: [] };
   const KV = (ref) => KEY + ':' + ref, KCUR = KEY + ':cur';
-  const tipoDe = (vh) => tipoSilueta(vh.datos || {}, '');   // V18: la regla única
-  const descDe = (vh) => { const d = vh.datos || {}; return [d.marca, d.modelo, d.anio].filter(Boolean).join(' ') || vh.descripcion || ''; };
-  const placaDe = (vh) => (vh.datos || {}).placa || '';
+  const tipoDe = (vh) => tipoSilueta(vh.datos || {}, AYUDAS_PL_NOMBRE || '');   // V18: la regla única · V25.1: con el formulario (un equipo sin tipo es «Equipo genérico», no un sedán)
+  // V25.1 · DEC-327: los bienes pueden ser equipos (Equipo con cantidad N crea N bienes); los textos dicen «equipo» o «vehículo»
+  const esEq = () => /equipo|maquinaria/i.test(AYUDAS_PL_NOMBRE || '') || MV.lista.some((x) => { const d = x.datos || {}; return !!d.tipoEquipo || /equipo|maquinaria/i.test(d.formulario || ''); });
+  const BIEN = (pl) => esEq() ? (pl ? 'equipos' : 'equipo') : (pl ? 'vehículos' : 'vehículo'), BIENM = (pl) => BIEN(pl).charAt(0).toUpperCase() + BIEN(pl).slice(1);
+  const descDe = (vh) => { const d = vh.datos || {}; return esEq() ? (vh.descripcion || [d.tipoEquipo, d.marca, d.modelo].filter(Boolean).join(' ')) : ([d.marca, d.modelo, d.anio].filter(Boolean).join(' ') || vh.descripcion || ''); };
+  const placaDe = (vh) => { const d = vh.datos || {}; return d.placa || (d.serie ? 'Serie ' + d.serie : ''); };
   const vehDe = (ref) => MV.lista.find((x) => x.ref === ref);
   MV.guardarActual = () => { if (MV.cur) { try { localStorage.setItem(KV(MV.cur), JSON.stringify(liviano(S))); } catch (e) { try { aligerarAutoinspecciones(); localStorage.setItem(KV(MV.cur), JSON.stringify(liviano(S))); } catch (e2) {} } } };   // C-1: miniaturas
   MV.cargar = (vh) => {   // deja S, el caso y los pasos con los datos de ese vehículo
     let est = null; try { est = JSON.parse(localStorage.getItem(KV(vh.ref)) || 'null'); } catch (e) {}
     const t = tipoDe(vh), d = vh.datos || {};
-    ['sedan', 'suv', 'camioneta', 'moto'].forEach((k) => { CASOS[k] = { numero: String(D.caso.numero), contacto: (D.caso.contacto && D.caso.contacto.nombre) || D.caso.asegurado, asegurado: D.caso.asegurado,
+    Object.keys(GEO).forEach((k) => { CASOS[k] = { numero: String(D.caso.numero), contacto: (D.caso.contacto && D.caso.contacto.nombre) || D.caso.asegurado, asegurado: D.caso.asegurado,
       desc: descDe(vh), placa: placaDe(vh), vin: d.vin || '' }; EXTRAS_SOLICITUD[k] = Array.isArray(d.extras) ? d.extras.slice() : []; });
     S = est && est.fotos ? est : nuevo(t); if (!est) { S.apariencia = 'ads'; } S.tipo = S.tipo || t; S.fotos = S.fotos || {}; S.tipoSolicitud = tieneTipo(vh.datos || {}) ? t : null;   // V19
     (vh.subidas || []).forEach((x) => { if (x.tipo === 'video') { if (!S.video) S.video = { bytes: 0, subido: true, t: Date.now() }; return; }
@@ -1076,22 +1080,22 @@ if (!window.CX_TOKEN) render();
     const chip = (vh) => vh.estado === 'Enviado' ? '<span style="background:#DCFAE6;color:#085D3A;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700">✓ Enviado</span>'
       : vh.estado === 'No inspeccionado' ? '<span style="background:#F2F4F7;color:#344054;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700">No inspeccionado' + (vh.motivo ? ' · ' + esc(vh.motivo) : '') + '</span>'
       : (MV.progreso(vh) ? '<span style="background:#FEF0C7;color:#93370D;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700">En progreso · ' + MV.progreso(vh) + ' fotos</span>' : '<span style="background:#E0F2FE;color:#0B4A6F;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700">Por inspeccionar</span>');
-    const tarjeta = (vh, i) => '<div class="card" style="margin:12px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:17px">' + esc(placaDe(vh) || 'Vehículo ' + (i + 1)) + '</b><br><span class="muted">' + esc(descDe(vh)) + ((vh.datos || {}).conductor ? ' · conductor: ' + esc(vh.datos.conductor) : '') + '</span></div>' + chip(vh) + '</div>'
-      + (vh.estado === 'Pendiente' ? '<button class="btn" style="margin-top:12px" data-abrir="' + esc(vh.ref) + '">' + (MV.progreso(vh) ? 'Continuar' : 'Inspeccionar este vehículo') + '</button><button class="btn btn3" style="margin-top:4px" data-nopuedo="' + esc(vh.ref) + '">No puedo hacerlo ahora</button>' : '') + '</div>';
+    const tarjeta = (vh, i) => '<div class="card" style="margin:12px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:17px">' + esc(placaDe(vh) || BIENM() + ' ' + (i + 1)) + '</b><br><span class="muted">' + esc(descDe(vh)) + ((vh.datos || {}).conductor ? ' · conductor: ' + esc(vh.datos.conductor) : '') + '</span></div>' + chip(vh) + '</div>'
+      + (vh.estado === 'Pendiente' ? '<button class="btn" style="margin-top:12px" data-abrir="' + esc(vh.ref) + '">' + (MV.progreso(vh) ? 'Continuar' : 'Inspeccionar este ' + BIEN()) + '</button><button class="btn btn3" style="margin-top:4px" data-nopuedo="' + esc(vh.ref) + '">No puedo hacerlo ahora</button>' : '') + '</div>';
     const fin = !pend.length;
     $('#app').innerHTML = shell((msg ? '<div class="card" style="background:#DCFAE6;color:#085D3A;font-weight:700">' + esc(msg) + '</div>' : '')
-      + '<h1>' + (fin ? 'Listo, gracias' : 'Tus vehículos') + '</h1><p>' + (fin ? 'Tu autoinspección quedó completa. Aseguradora del Sur ya recibió la información de cada vehículo.' : 'Tu solicitud tiene ' + MV.lista.length + ' vehículos. Inspecciona cada uno por separado: al terminar uno, se envía y puedes seguir con el siguiente.') + '</p>'
+      + '<h1>' + (fin ? 'Listo, gracias' : 'Tus ' + BIEN(1)) + '</h1><p>' + (fin ? 'Tu autoinspección quedó completa. Aseguradora del Sur ya recibió la información de cada ' + BIEN() + '.' : 'Tu solicitud tiene ' + MV.lista.length + ' ' + BIEN(1) + '. Inspecciona cada uno por separado: al terminar uno, se envía y puedes seguir con el siguiente.') + '</p>'
       + MV.lista.map(tarjeta).join('') + '<div id="mvHoja"></div>');
-    { const m = document.querySelector('#app .meta span:last-child'), st = document.querySelector('#app .steps'); if (m) m.textContent = (MV.lista.length - pend.length) + ' de ' + MV.lista.length + ' vehículos listos'; if (st) st.style.display = 'none'; }   // el contador de la lista es de vehículos, no de pasos
+    { const m = document.querySelector('#app .meta span:last-child'), st = document.querySelector('#app .steps'); if (m) m.textContent = (MV.lista.length - pend.length) + ' de ' + MV.lista.length + ' ' + BIEN(1) + ' listos'; if (st) st.style.display = 'none'; }   // el contador de la lista es de vehículos, no de pasos
     document.querySelectorAll('[data-abrir]').forEach((b) => (b.onclick = () => MV.abrir(b.dataset.abrir)));
     document.querySelectorAll('[data-nopuedo]').forEach((b) => (b.onclick = () => MV.noPuedo(b.dataset.nopuedo)));
     window.scrollTo(0, 0);
   };
   MV.noPuedo = (ref) => { const vh = vehDe(ref), H = $('#mvHoja'); if (!vh || !H) return;
-    const M = ['No tengo el vehículo conmigo', 'El vehículo no es mío', 'Otro'];
+    const M = ['No tengo el ' + BIEN() + ' conmigo', 'El ' + BIEN() + ' no es mío', 'Otro'];
     H.innerHTML = '<div class="card" style="margin-top:8px"><h2 style="margin-top:0">¿Por qué no puedes inspeccionar ' + esc(placaDe(vh) || descDe(vh)) + ' ahora?</h2>' + M.map((m) => '<label class="chk" style="margin-top:8px"><input type="radio" name="mvm" value="' + esc(m) + '"><span>' + esc(m) + '</span></label>').join('')
       + '<textarea id="mvDet" rows="3" style="width:100%;margin-top:10px;font:400 16px Mulish,Arial;color:var(--ink);border:1.5px solid #9aa7b6;border-radius:12px;padding:10px 12px;background:#fff;resize:vertical" placeholder="Cuéntanos el motivo (obligatorio si eliges «Otro»)"></textarea><p id="mvErr" class="muted" style="color:#B42318;margin:6px 0 0"></p>'
-      + '<button class="btn" id="mvOk" style="margin-top:8px">Confirmar</button><button class="btn btn3" id="mvNo">Cancelar</button><p class="muted">Tu asesor te contactará para coordinar ese vehículo de otra forma.</p></div>';
+      + '<button class="btn" id="mvOk" style="margin-top:8px">Confirmar</button><button class="btn btn3" id="mvNo">Cancelar</button><p class="muted">Tu asesor te contactará para coordinar ese ' + BIEN() + ' de otra forma.</p></div>';
     H.scrollIntoView({ behavior: 'smooth' });
     $('#mvNo').onclick = () => (H.innerHTML = '');
     $('#mvOk').onclick = async () => { const m = (document.querySelector('input[name=mvm]:checked') || {}).value, det = $('#mvDet').value.trim(), er = $('#mvErr');
@@ -1100,7 +1104,7 @@ if (!window.CX_TOKEN) render();
       try { const r = await rpc('auto_vehiculo', { p_token: TOK, p_riesgo: ref, p_accion: 'noInspeccionado', p_datos: { motivo: m, detalle: det } });
         if (!r || r.ok === false) throw new Error((r && r.mensaje) || 'No se pudo guardar.');
         vh.estado = 'No inspeccionado'; vh.motivo = m; evento('No puede inspeccionar ' + (placaDe(vh) || ref), m);
-        MV.lista_(m === 'El vehículo no es mío' ? 'Gracias: avisamos a tu asesor para revisar los datos de tu solicitud.' : 'Listo: tu asesor coordinará ese vehículo contigo.');
+        MV.lista_(/no es mío$/.test(m) ? 'Gracias: avisamos a tu asesor para revisar los datos de tu solicitud.' : 'Listo: tu asesor coordinará ese ' + BIEN() + ' contigo.');
       } catch (e) { $('#mvOk').disabled = false; er.textContent = e.message || String(e); } };
   };
   MV.enviar = async () => {
@@ -1114,9 +1118,9 @@ if (!window.CX_TOKEN) render();
         p_declaracion: Object.assign({}, S.declaracion, { consentimientos: S.consent || {} }), p_id_cliente: S.cxEnvio || (S.cxEnvio = uid()) });
       if (!r || r.ok === false) throw new Error((r && r.mensaje) || 'No se pudo enviar.');
       salirPantalla(true); const vh = vehDe(MV.cur); if (vh) vh.estado = 'Enviado';
-      evento('Envió el vehículo', placaDe(vh || {}) || MV.cur); S.enviado = { fecha: 'enviado' }; guardar();
-      MV.volver((placaDe(vh || {}) || 'El vehículo') + ' enviado: su información ya llegó a Aseguradora del Sur.');
-    } catch (e) { if (b) { b.disabled = false; b.textContent = t0 || 'Enviar este vehículo'; } if (red) red.textContent = e.message || String(e); else alert(e.message || e); }
+      evento('Envió el ' + BIEN(), placaDe(vh || {}) || descDe(vh || {}) || MV.cur); S.enviado = { fecha: 'enviado' }; guardar();
+      MV.volver((placaDe(vh || {}) || descDe(vh || {}) || 'El ' + BIEN()) + ' enviado: su información ya llegó a Aseguradora del Sur.');
+    } catch (e) { if (b) { b.disabled = false; b.textContent = t0 || 'Enviar este ' + BIEN(); } if (red) red.textContent = e.message || String(e); else alert(e.message || e); }
   };
   // Barra «← Tus vehículos» sobre cada pantalla del recorrido de un vehículo
   const renderBase = window.render;
@@ -1126,9 +1130,9 @@ if (!window.CX_TOKEN) render();
     const vh = vehDe(MV.cur), i = MV.lista.indexOf(vh), app = $('#app'); if (!app || !vh) return;
     const bar = document.createElement('div');
     bar.style.cssText = 'display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 16px;background:#E6F7FD;border-bottom:1px solid #B9E6F7;font-size:14px';
-    bar.innerHTML = '<button style="border:0;background:transparent;color:#0B5CAD;font-weight:700;font-size:14px;cursor:pointer;padding:6px 0" id="mvVolver">← Tus vehículos</button><span><b>' + esc(placaDe(vh) || descDe(vh)) + '</b> · vehículo ' + (i + 1) + ' de ' + MV.lista.length + '</span>';
+    bar.innerHTML = '<button style="border:0;background:transparent;color:#0B5CAD;font-weight:700;font-size:14px;cursor:pointer;padding:6px 0" id="mvVolver">← Tus ' + BIEN(1) + '</button><span><b>' + esc(placaDe(vh) || descDe(vh)) + '</b> · ' + BIEN() + ' ' + (i + 1) + ' de ' + MV.lista.length + '</span>';
     app.insertBefore(bar, app.firstChild); bar.querySelector('#mvVolver').onclick = () => MV.volver();
-    const env = $('#env'); if (env && /Enviar/.test(env.textContent)) env.textContent = 'Enviar este vehículo';
+    const env = $('#env'); if (env && /Enviar/.test(env.textContent)) env.textContent = 'Enviar este ' + BIEN();
   };
   // ---------- arranque ----------
   async function iniciar() {
