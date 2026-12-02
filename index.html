@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B2E59">
 <title>Autoinspección · Aseguradora del Sur</title>
-<!-- VERSIÓN V25.1 · 01/12/2026 · varios equipos en la misma autoinspección («Tus equipos»), como con varios vehículos: cada máquina con su recorrido, su tipo y su envío (DEC-327) -->
+<!-- VERSIÓN V26 · 02/12/2026 · extras e implementos con la grilla del formulario (lo de la solicitud: «Lo tengo» con foto o «No lo tengo» con motivo; agregar con catálogo, marca, modelo, cantidad, valor unitario y total; se envían en el formato de las apps, DEC-330); tipos y recorrido de cada tipo leídos de la base (DEC-328, DEC-329, DEC-334); sin la lectura en el celular (la lectura vale en SIRIUS con IA, DEC-331); bienvenida con «equipo»; marco de respaldo sin contorno -->
+<!-- V25.1 · 01/12/2026 · varios equipos en la misma autoinspección («Tus equipos»), como con varios vehículos: cada máquina con su recorrido, su tipo y su envío (DEC-327) -->
 <!-- V25 · 30/11/2026 · como la app del inspector: «Tipo de vehículo» arriba en la pantalla de fotos (resaltado el de la solicitud o el elegido; cambiarlo borra las fotos y empieza de nuevo) y la tarjeta «Fotos y documentos» (anillo, formulario y versión, mapa con pasos numerados, «Siguiente · paso N de M», «Ver todos los pasos») (DEC-325) -->
 <!-- V24 · 29/11/2026 · pasos contraídos como en la app del inspector («Ver todos los pasos»); la orientación solo con la gravedad en el plano de la pantalla (la inclinación no cuenta) -->
 <!-- V23 · 28/11/2026 · cada paso (mapa y documentos) usa su configuración de captura: guía y marco, orientación, texto, zona objetivo, validaciones activas y las que bloquean -->
@@ -230,11 +231,34 @@ const PASOS_MAQ = [
   { id: 'eq_implemento', nombre: 'Implemento', pos: [.9, .5], guia: { tipo: 'libre' } },
   { id: 'eq_rodaje', nombre: 'Neumáticos u orugas', pos: [.28, .12], guia: { tipo: 'circulo' } },
 ];
-let AYUDAS_PL = null, AYUDAS_PL_NOMBRE = '', PLANT_VER = '';   // 26/11/2026 · DEC-284: ayudas del formulario publicado (ayudas.vin, ayudas.serie), editables en el Back-office
+let AYUDAS_PL = null, AYUDAS_PL_NOMBRE = '', PLANT_VER = '';
+// V26 · DEC-334: lo que la base entrega de la plantilla: la grilla que llena el cliente (extras o implementos), los tipos del grupo y el recorrido de cada tipo
+let GRILLA = null, TIPOS_BASE = null, RECORRIDOS = null, NOAPLICA = {};
+const EXTRAS_FILAS = {};   // V26: las filas de la solicitud (riesgo.datos.grillas.<clave>.filas) por tipo
+const slugCol = (x) => String(x || '').toLowerCase().replace(/ñ/g, 'ni').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const colK = (slug) => { const c = GRILLA && (GRILLA.columnas || []).find((x) => slugCol(x.l) === slug); return c ? c.k : null; };
+const colDe = (slug) => GRILLA && (GRILLA.columnas || []).find((x) => slugCol(x.l) === slug);
+const esImpl = () => !!(GRILLA && GRILLA.key === 'em_implementos');
+const esEquipo = () => !!(T() && T().maq);   // 26/11/2026 · DEC-284: ayudas del formulario publicado (ayudas.vin, ayudas.serie), editables en el Back-office
 const PASOS = () => T().maq ? PASOS_MAQ : S.tipo === 'moto' ? PASOS_MOTO : PASOS_VEH;
 const pasoDe = id => PASOS().find(p => p.id === id) || (id.indexOf('extra_') === 0 ? (e => e && { id, nombre: 'Extra: ' + e.nombre, guia: { tipo: 'libre' }, texto: 'Que se vea el extra completo y, si tiene, su marca.' })(extrasDe().find(x => idExtra(x.nombre) === id)) : null);
-const extrasDe = () => { if (T().maq) return []; if (!S.extras) S.extras = (EXTRAS_SOLICITUD[S.tipo] || []).map(n => ({ nombre: n, marca: '', detalle: '', solicitud: true, tiene: null, motivo: '' })); return S.extras; };
-const idExtra = (n) => 'extra_' + n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '_');
+const nomFila = (f) => String((f && GRILLA && f[(GRILLA.columnas || [])[0] && GRILLA.columnas[0].k]) || '').replace(/^Otro:\s*/, '');
+const extrasDe = () => {   // V26: con la grilla del formulario (extras o implementos); sin ella, como antes
+  if (!GRILLA && T().maq) return [];
+  if (!S.extras) { const F = EXTRAS_FILAS[S.tipo];
+    S.extras = GRILLA && F && F.length ? F.map((f, i) => ({ nombre: nomFila(f), fila: i, solicitud: true, tiene: null, motivo: '', marca: f[colK('marca')] || '', modelo: f[colK('modelo')] || '',
+        cantidad: f[colK('cantidad')] != null ? f[colK('cantidad')] : '', vu: f[colK('valor_unitario')] != null ? f[colK('valor_unitario')] : '', detalle: '' })).filter((e) => e.nombre)
+      : (EXTRAS_SOLICITUD[S.tipo] || []).map(n => ({ nombre: n, marca: '', detalle: '', solicitud: true, tiene: null, motivo: '' })); }
+  return S.extras; };
+const idExtra = (n) => (esImpl() ? 'impl_' : 'extra_') + n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '_');   // V26: «impl_» en implementos (el Back-office los muestra en su sección)
+// V26 · DEC-330: las filas que se envían a la base, con las claves de las columnas de la grilla
+function grillasEnvio() { if (!GRILLA || !S.extras) return {}; const kT = colK('lo_tiene'), kM = colK('motivo'), k1 = (GRILLA.columnas || [])[0] && GRILLA.columnas[0].k, num = (v) => { const x = Number(String(v).replace(',', '.')); return v === '' || v == null || isNaN(x) ? undefined : x; };
+  const filas = S.extras.filter((e) => e.solicitud ? e.tiene !== null : e.tiene !== false).map((e) => { const o = {};
+    if (e.solicitud) o.fila = e.fila; else { o[k1] = e.otro ? 'Otro: ' + e.nombre : e.nombre; if (colK('marca')) o[colK('marca')] = e.marca || undefined; if (colK('modelo')) o[colK('modelo')] = e.modelo || undefined;
+      if (colK('cantidad')) o[colK('cantidad')] = num(e.cantidad) || 1; if (colK('valor_unitario')) o[colK('valor_unitario')] = num(e.vu); }
+    if (kT) o[kT] = e.tiene ? 'Sí' : 'No'; if (kM && e.tiene === false && e.motivo) o[kM] = e.motivo; if (e.tiene && S.fotos[idExtra(e.nombre)]) o.foto = idExtra(e.nombre);
+    return JSON.parse(JSON.stringify(o)); });
+  const r = {}; r[GRILLA.key] = filas; return r; }
 const pasosFoto = () => PASOS().map(p => p.id).concat(extrasDe().filter(e => e.tiene !== false).map(e => idExtra(e.nombre)));
 const todos = () => pasosFoto().concat(DOCS().map(d => d[0]));
 const hechas = () => todos().filter(id => S.fotos[id]).length;
@@ -276,7 +300,7 @@ function render() {
     if (prog > 0 && !S.enviado) { // Retomar donde quedó
       const thumbs = todos().filter(id => S.fotos[id]).map(id => S.fotos[id].mini || S.fotos[id].src ? '<img alt="' + esc(nombreDe(id)) + '" src="' + (S.fotos[id].mini || S.fotos[id].src) + '">' : '<span></span>').join('');
       app.innerHTML = shell('<h1>Hola de nuevo, ' + esc(c.contacto.split(' ')[0]) + '</h1><p>Guardamos tu avance: llevas <b>' + prog + ' de ' + todos().length + ' fotos</b>' + (S.video ? ' y el video' : '') + '.</p><div class="strip">' + thumbs + '</div><button class="btn" onclick="evento(\'Retomó la inspección\');ir(\'mapa\')">Continuar donde quedé</button><button class="btn btn3" onclick="if(confirm(\'¿Empezar de nuevo? Se borran las fotos tomadas.\')){S.fotos={};S.video=null;ir(\'inicio\')}">Empezar de nuevo</button>' + demo()); return; }
-    app.innerHTML = shell('<h1>Hola, ' + esc(c.contacto.split(' ')[0]) + '</h1><p>' + esc(AP().textos.bienvenida) + '</p><div class="card veh"><div class="ic">' + icono() + '</div><div><span class="muted">Vas a inspeccionar</span><b>' + esc(c.desc) + '</b>' + (c.placa ? '<span class="plate">' + c.placa + '</span>' : '<span class="muted">Serie ' + esc(c.vin) + '</span>') + '<div class="muted" style="margin-top:4px">' + esc(c.asegurado) + '</div></div></div>' +
+    app.innerHTML = shell('<h1>Hola, ' + esc(c.contacto.split(' ')[0]) + '</h1><p>' + esc(esEquipo() ? String(AP().textos.bienvenida).replace(/tu veh[ií]culo/g, 'tu equipo').replace(/veh[ií]culo/g, 'equipo') : AP().textos.bienvenida) + '</p><div class="card veh"><div class="ic">' + icono() + '</div><div><span class="muted">Vas a inspeccionar</span><b>' + esc(c.desc) + '</b>' + (c.placa ? '<span class="plate">' + c.placa + '</span>' : '<span class="muted">Serie ' + esc(c.vin) + '</span>') + '<div class="muted" style="margin-top:4px">' + esc(c.asegurado) + '</div></div></div>' +
       '<ul class="list"><li><span class="n">1</span>Ten a mano ' + (T().maq ? 'la matrícula o su trámite, la licencia del operador y la ficha técnica' : 'la matrícula y tu licencia de conducir') + '</li><li><span class="n">2</span>Busca un lugar con buena luz y espacio alrededor</li><li><span class="n">3</span>' + todos().length + ' fotos guiadas y un video corto de 360°</li></ul>' +
       '<button class="btn" onclick="evento(\'Confirmó «Soy yo»\');ir(\'consent\')">Sí, soy ' + esc(c.contacto.split(' ')[0]) + ': empezar</button><button class="btn btn3" onclick="this.outerHTML=\'<p class=muted>Gracias. Avisaremos a ' + esc(AP().nombre) + ' para que te contacte.</p>\'">No soy yo</button>' + demo());
   }
@@ -311,7 +335,7 @@ function renderMapa() {
   // (con «Sin tipo», ninguno hasta que el cliente elige); cambiarlo borra las fotos y empieza de nuevo con los pasos de ese tipo.
   // Debajo, la tarjeta «Fotos y documentos»: anillo, formulario y versión, mapa con los pasos numerados, «Siguiente · paso N de M» y «Ver todos los pasos».
   const t = T(), pasos = pasosFoto(), sig = pasos.find(id => !S.fotos[id]), lista = todos();
-  const esMaq = MAQ.indexOf(S.tipo) >= 0, tipos = esMaq ? MAQ : VEH, sinTipo = S.tipoSolicitud === null && !S.tipoElegido;
+  const esMaq = !!T().maq, tipos = TIPOS_BASE ? TIPOS_BASE.map((x) => x.id).filter((k) => GEO[k]) : (esMaq ? MAQ : VEH), sinTipo = S.tipoSolicitud === null && !S.tipoElegido;
   const corto = k => String(ROTULO_LARGO[k] || ROTULO[k] || k).replace(/\s*\(.*$/, '').replace(/ o .*$/, '');
   const cabeza = '<h2 style="margin-top:4px">' + (esMaq ? 'Tipo de equipo' : 'Tipo de vehículo') + '</h2><div class="tipos" style="grid-template-columns:repeat(' + (tipos.length <= 5 ? tipos.length : 4) + ',1fr)" role="group" aria-label="' + (esMaq ? 'Tipo de equipo' : 'Tipo de vehículo') + '">' +
     tipos.map(k => { const on = k === S.tipo && !sinTipo; return '<button type="button" class="tipo' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-tipo="' + k + '">' + silSvg(k, '', 0, 'width:100%;height:30px') + '<span>' + esc(corto(k)) + '</span>' + (k === S.tipoSolicitud ? '<small>Según tu solicitud</small>' : '') + '</button>'; }).join('') + '</div>';
@@ -344,22 +368,51 @@ function renderMapa() {
     grupoP('Interior', PASOS().filter(p => p.grupo === 'Interior').map(p => paso(p.id, p.nombre))) +
     grupoP('Documentos', docs.map(([id, n]) => paso(id, n))) + '</details></div>';
   $('#app').innerHTML = shell(cabeza + tarjeta +
-    (T().maq ? '' : '<h2>Extras</h2><div class="card" style="background:#eef5fd;margin-top:0"><b>¿Tu vehículo tiene estos extras?</b><p class="muted" style="margin:4px 0 0">Estos extras fueron declarados al solicitar el seguro. Si tu vehículo no tiene alguno, márcalo «No lo tengo»: no es obligatorio fotografiarlo y tu asesor revisará el dato. Si tiene otro que no aparece, agrégalo.</p></div>' + extrasDe().map((e, i) => { const id = idExtra(e.nombre), ok = S.fotos[id];
-        const cab = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>' + esc(e.nombre) + '</b>' + (e.solicitud ? '<span class="tag o">Declarado en la solicitud</span>' : '<span class="tag w">Agregado por ti</span>') + '</div>';
-        const sel = '<div style="display:flex;gap:6px;margin:8px 0"><button class="btn ' + (e.tiene === true ? '' : 'btn2') + '" style="margin:0;min-height:42px;flex:1" onclick="marcarExtra(' + i + ',true)">Lo tengo</button><button class="btn ' + (e.tiene === false ? '' : 'btn2') + '" style="margin:0;min-height:42px;flex:1" onclick="marcarExtra(' + i + ',false)">No lo tengo</button></div>';
-        const si = e.tiene === true ? '<div class="field" style="margin:6px 0"><label for="em' + i + '">Marca</label><input id="em' + i + '" data-ex="' + i + '" data-k="marca" value="' + esc(e.marca) + '"></div><div class="field" style="margin:6px 0"><label for="ed' + i + '">Detalle (modelo, tamaño, color)</label><input id="ed' + i + '" data-ex="' + i + '" data-k="detalle" value="' + esc(e.detalle) + '"></div><button class="btn ' + (ok ? 'btn2' : '') + '" style="margin:0;min-height:44px" data-paso="' + id + '">' + (ok ? '✓ Foto lista · repetir' : 'Fotografiar') + '</button>' : '';
-        const no = e.tiene === false ? '<div class="field" style="margin:6px 0"><label for="mo' + i + '">¿Por qué? (opcional)</label><select id="mo' + i + '" data-ex="' + i + '" data-k="motivo" style="width:100%;font:600 15px Mulish;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff"><option value="">Elige una opción</option>' + ['Nunca lo tuvo', 'Lo retiré', 'Está dañado', 'Otro'].map(m => '<option' + (e.motivo === m ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></div>' + (e.solicitud ? '' : '') : '';
-        return '<div class="card" style="margin:8px 0;padding:12px">' + cab + sel + si + no + (e.solicitud ? '' : '<button class="btn btn3" style="margin:4px 0 0;min-height:36px" onclick="quitarExtra(' + i + ')">Quitar</button>') + '</div>'; }).join('') +
-      '<div style="display:flex;gap:8px;align-items:center"><select id="nuevoExtra" style="flex:1;font:600 15px Mulish;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff"><option value="">Agregar otro extra…</option>' + CATALOGO_EXTRAS.filter(n => !extrasDe().some(e => e.nombre === n)).map(n => '<option>' + esc(n) + '</option>').join('') + '</select><button class="btn" style="width:auto;margin:0;min-height:48px" onclick="agregarExtra()">Agregar</button></div>') +
+    seccionExtras() +
     (h === tot && !extrasSinDecidir() ? '<button class="btn" onclick="ir(\'video\')">Siguiente: video de 360°</button>' : h === tot ? '<p class="muted" style="margin-top:10px">Indica si tienes cada extra para continuar.</p>' : '<button class="btn btn3" onclick="ir(\'revision\')">Ver lo que llevo</button>'));
   document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => elegirTipo(b.dataset.tipo));
   document.querySelectorAll('[data-paso]').forEach(el => { const f = () => abrirCamara(el.dataset.paso); el.addEventListener('click', f); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }); });
 }
-function agregarExtra() { const v = $('#nuevoExtra').value; if (!v) return; extrasDe().push({ nombre: v, marca: '', detalle: '', solicitud: false, tiene: true, motivo: '' }); evento('Agregó un extra', v); guardar(); renderMapa(); }
+// V26 · DEC-322/330: extras (o implementos) de la solicitud y los que agrega el cliente, con la definición de la grilla del formulario
+function seccionExtras() {
+  if (!GRILLA && T().maq) return '';
+  const L = extrasDe(), impl = esImpl(), tit = GRILLA ? GRILLA.label : 'Extras', bien = esEquipo() ? 'equipo' : 'vehículo';
+  const money = (v) => { const x = Number(String(v).replace(',', '.')); return v === '' || v == null || isNaN(x) ? '' : 'USD ' + x.toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  const linea = (e) => { const c = Number(String(e.cantidad || 1).replace(',', '.')) || 1, tot = e.vu !== '' && e.vu != null ? money(c * Number(String(e.vu).replace(',', '.'))) : '';
+    return [e.marca, e.modelo].filter(Boolean).join(' · ') + ([e.marca, e.modelo].some(Boolean) ? ' · ' : '') + c + (e.vu !== '' && e.vu != null ? ' × ' + money(e.vu) + ' = ' + tot : (impl ? '' : ' · sin valor')); };
+  const opsMotivo = (colDe('motivo') && colDe('motivo').opts) || ['Nunca lo tuvo', 'Lo retiré', 'Está dañado', 'Otro'];
+  const tarjetas = L.map((e, i) => { const id = idExtra(e.nombre), ok = S.fotos[id];
+    const tag = e.solicitud ? (e.tiene === true ? '<span class="tag o">Lo tengo</span>' : e.tiene === false ? '<span class="tag w">No lo tengo</span>' : '<span class="tag o">De tu solicitud</span>') : '<span class="tag w">Agregado por ti</span>';
+    const cab = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><b>' + esc(e.nombre) + '</b>' + (GRILLA ? '<div class="muted sm" style="margin-top:2px">' + esc(linea(e)) + '</div>' : '') + '</div>' + tag + '</div>';
+    const sel = e.solicitud ? '<div style="display:flex;gap:6px;margin:8px 0"><button class="btn ' + (e.tiene === true ? '' : 'btn2') + '" style="margin:0;min-height:42px;flex:1" onclick="marcarExtra(' + i + ',true)">Lo tengo</button><button class="btn ' + (e.tiene === false ? '' : 'btn2') + '" style="margin:0;min-height:42px;flex:1" onclick="marcarExtra(' + i + ',false)">No lo tengo</button></div>' : '';
+    const foto = e.tiene === true ? '<button class="btn ' + (ok ? 'btn2' : '') + '" style="margin:6px 0 0;min-height:44px" data-paso="' + id + '">' + (ok ? '✓ Foto lista · repetir' : 'Tomar la foto') + '</button>' : '';
+    const no = e.tiene === false ? '<div class="field" style="margin:6px 0"><label for="mo' + i + '">¿Por qué?</label><select id="mo' + i + '" data-ex="' + i + '" data-k="motivo" style="width:100%;font:600 15px Mulish;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff"><option value="">Elige una opción</option>' + opsMotivo.map(m => '<option' + (e.motivo === m ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select></div>' : '';
+    const quitar = e.solicitud ? '' : '<button class="btn btn3" style="margin:4px 0 0;min-height:36px" onclick="quitarExtra(' + i + ')">Quitar</button>';
+    return '<div class="card" style="margin:8px 0;padding:12px">' + cab + sel + foto + no + quitar + '</div>'; }).join('');
+  const c0 = GRILLA && (GRILLA.columnas || [])[0], cat = c0 && c0.cat ? ((GRILLA.catalogos || {})[c0.cat] || []) : (GRILLA || impl ? [] : CATALOGO_EXTRAS);
+  const campo = (id, et, extra) => '<div class="field" style="margin:6px 0"><label for="' + id + '">' + et + '</label><input id="' + id + '"' + (extra || '') + '></div>';
+  const form = '<div class="card" style="margin:8px 0;padding:12px;border-style:dashed"><b>' + (impl ? 'Agregar un implemento que no está' : 'Agregar un extra que no está') + '</b>' +
+    (cat.length ? '<div class="field" style="margin:6px 0"><label for="nxE">' + (impl ? 'Implemento' : 'Extra') + '</label><select id="nxE" style="width:100%;font:600 15px Mulish;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff"><option value="">Elige…</option>' + cat.filter(n => !L.some(e => e.nombre === n)).map(n => '<option>' + esc(n) + '</option>').join('') + '<option value="__otro">Otro (escribe cuál)</option></select></div>' + campo('nxO', 'Cuál es (si elegiste «Otro»)') : campo('nxO', impl ? 'Implemento (descripción)' : 'Extra')) +
+    (GRILLA ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + campo('nxM', 'Marca') + campo('nxMo', 'Modelo (opcional)') + campo('nxC', 'Cantidad', ' inputmode="numeric" value="1"') + campo('nxV', 'Valor unitario (USD)', ' inputmode="decimal"') + '</div><p class="muted sm" id="nxT" style="margin:2px 0 6px">Total: se calcula solo.</p>' : '') +
+    '<p class="err" id="nxErr" role="alert" style="display:none;margin:4px 0"></p><button class="btn" style="margin:6px 0 0;min-height:44px" onclick="agregarExtra()">Agregar y tomar la foto</button></div>';
+  return '<h2>' + esc(tit) + '</h2><div class="card" style="background:#eef5fd;margin-top:0"><b>' + (L.some(e => e.solicitud) ? '¿Tu ' + bien + ' tiene estos ' + (impl ? 'implementos' : 'extras') + '?' : (impl ? 'Implementos' : 'Extras')) + '</b><p class="muted" style="margin:4px 0 0">' +
+    (L.some(e => e.solicitud) ? 'Los declaraste al solicitar el seguro. Marca «Lo tengo» y toma su foto, o «No lo tengo» y cuéntanos por qué. Si tienes otro, agrégalo abajo.' : 'Si tu ' + bien + ' tiene ' + (impl ? 'implementos' : 'extras') + ', agrégalos con su foto.') + '</p></div>' + tarjetas + form;
+}
+function agregarExtra() {   // V26: con catálogo, marca, modelo, cantidad y valor unitario; la foto se pide en el recorrido
+  const sel = $('#nxE'), otro = ($('#nxO') || {}).value || '', err = $('#nxErr'), v0 = sel ? sel.value : '', esOtro = !sel || v0 === '__otro', nombre = (esOtro ? otro : v0).trim();
+  const marca = (($('#nxM') || {}).value || '').trim(), cant = (($('#nxC') || {}).value || '1').trim(), vu = (($('#nxV') || {}).value || '').trim(), mal = (t) => { err.textContent = t; err.style.display = 'block'; };
+  if (!nombre) return mal(esImpl() ? 'Escribe el implemento.' : (sel ? 'Elige el extra o escribe cuál es.' : 'Escribe el extra.'));
+  if (extrasDe().some(e => e.nombre.toLowerCase() === nombre.toLowerCase())) return mal('Ese ya está en la lista.');
+  if (GRILLA && colK('marca') && !marca) return mal('Escribe la marca.');
+  if (GRILLA && !/^\d{1,2}$/.test(cant || '1')) return mal('La cantidad es un número entero de 1 a 99.');
+  if (GRILLA && vu && isNaN(Number(vu.replace(',', '.')))) return mal('El valor unitario es un número.');
+  extrasDe().push({ nombre, otro: !!sel && esOtro, marca, modelo: (($('#nxMo') || {}).value || '').trim(), cantidad: cant || '1', vu, detalle: '', solicitud: false, tiene: true, motivo: '' });
+  evento(esImpl() ? 'Agregó un implemento' : 'Agregó un extra', nombre); guardar(); renderMapa(); }
 function marcarExtra(i, v) { const e = extrasDe()[i]; if (!e) return; e.tiene = v; if (v === false) delete S.fotos[idExtra(e.nombre)]; evento(v ? 'Confirmó un extra' : 'Marcó «No lo tengo»', e.nombre); guardar(); renderMapa(); }
 function quitarExtra(i) { const e = extrasDe()[i]; if (!e || e.solicitud) return; delete S.fotos[idExtra(e.nombre)]; S.extras.splice(i, 1); guardar(); renderMapa(); }
 document.addEventListener('change', ev => { const el = ev.target; if (el.dataset && el.dataset.ex != null && el.tagName === 'SELECT') { const e = extrasDe()[+el.dataset.ex]; if (e) { e[el.dataset.k] = el.value; guardar(); } } });
-document.addEventListener('input', ev => { const el = ev.target; if (el.dataset && el.dataset.ex != null) { const e = extrasDe()[+el.dataset.ex]; if (e) { e[el.dataset.k] = el.value; guardar(); } } });
+document.addEventListener('input', ev => { const el = ev.target; if (el.id === 'nxC' || el.id === 'nxV') { const c = Number(($('#nxC') || {}).value || 1), v = Number(String(($('#nxV') || {}).value || '').replace(',', '.')), t = $('#nxT'); if (t) t.textContent = v && c ? 'Total: USD ' + (c * v).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Total: se calcula solo.'; }
+  if (el.dataset && el.dataset.ex != null) { const e = extrasDe()[+el.dataset.ex]; if (e) { e[el.dataset.k] = el.value; guardar(); } } });
 // ---------- Guías ----------
 function guiaDe(id) {
   // V23 · 28/11/2026: cada paso usa SU configuración de captura (Formularios › Pasos de foto · SIRIUS_CAPTURA.configurablePorPaso):
@@ -368,10 +421,13 @@ function guiaDe(id) {
   if (id.startsWith('doc_')) { const c = window.cxGuiaDoc ? window.cxGuiaDoc(id) : null; return c || { tipo: 'documento', orient: 'vertical' }; }
   const p = pasoDe(id) || { guia: { tipo: 'libre' } };
   const g = Object.assign({ orient: p.orient || 'horizontal', ocr: p.ocr || null, ayuda: !!p.ayuda, texto: p.texto || null, zona: p.zona || null, activas: p.activas || null, bloquean: p.bloquean || null }, p.guia);
-  if (g.activas && g.activas.indexOf('lectura') < 0) g.ocr = null;   // «Lectura» apagada en el paso: la app no lee el dato en el celular
+  g.ocr = null;   // V26 · DEC-331: la app ya no lee en el celular (Tesseract); la lectura que vale la hace SIRIUS con IA al recibir la foto
   return g;
 }
 function svgGuia(g) {
+  if (g.tipo === 'silueta') { const base = g.vista.indexOf('lateral') === 0 ? 'lateral' : g.vista, vb = T().vbs[base], d = T().contorno[base], izq = g.vista === 'lateral_izq';
+    if (!d || !vb) g = Object.assign({}, g, { tipo: 'marco' });   // V26 · DEC-328: sin contorno en esa vista (p. ej., la superior del camión), el marco de encuadre
+  }
   if (g.tipo === 'silueta') { const base = g.vista.indexOf('lateral') === 0 ? 'lateral' : g.vista, vb = T().vbs[base], d = T().contorno[base], izq = g.vista === 'lateral_izq';
     // viewBox ajustado al contorno: la guía ocupa todo el espacio asignado (antes el frente quedaba pequeño por el margen del dibujo)
     const cb = (T().cajas && T().cajas[base]) || vb, caja = izq ? [vb[2] - cb[0] - cb[2], cb[1], cb[2], cb[3]] : cb;
@@ -983,6 +1039,8 @@ if (!window.CX_TOKEN) render();
     const cubiertos = new Set(); (D.documentos || []).forEach((d) => (d.pasos || []).forEach((p) => cubiertos.add(p)));
     ((D.plantilla && D.plantilla.pasos) || []).filter((st) => esDoc(st) && !/^documentos_/.test(st.id) && !cubiertos.has(st.id))
       .forEach((st) => L.push([idDoc(st.id, 1), st.name || st.id]));
+    // V26 · DEC-329: sin los documentos que no aplican al tipo elegido
+    { const NA = NOAPLICA[S.tipo] || {}; for (let i = L.length - 1; i >= 0; i--) { if (NA[pasoDeId(L[i][0])]) L.splice(i, 1); } }
     return L;
   }
   // ---------- subida de archivos ----------
@@ -1023,7 +1081,7 @@ if (!window.CX_TOKEN) render();
       const sinBlob = pendientes().filter((id) => !PEND[id]);
       if (sinBlob.length) throw new Error('Hay ' + sinBlob.length + ' foto(s) que no alcanzaron a subirse antes de cerrar la app. Vuelve a tomarlas: ' + sinBlob.map(nombreDe).join(', ') + '.');
       if (pendientes().length) throw new Error('Faltan ' + pendientes().length + ' archivo(s) por subir. Revisa tu conexión e intenta de nuevo.');
-      const r = await rpc('auto_enviar', { p_token: TOK, p_respuestas: { extras: S.extras || [], tipo: S.tipo, otrosDocumentos: S.cxOtros || {} },
+      const r = await rpc('auto_enviar', { p_token: TOK, p_respuestas: { extras: S.extras || [], grillas: grillasEnvio(), tipo: S.tipo, otrosDocumentos: S.cxOtros || {} },
         p_declaracion: Object.assign({}, S.declaracion, { consentimientos: S.consent || {} }), p_id_cliente: S.cxEnvio || (S.cxEnvio = uid()) });
       if (!r || r.ok === false) throw new Error((r && r.mensaje) || 'No se pudo enviar.');
       salirPantalla(true); evento('Envió la inspección', S.declaracion.nombre); S.estado = 'Autoinspección enviada';
@@ -1064,7 +1122,7 @@ if (!window.CX_TOKEN) render();
     let est = null; try { est = JSON.parse(localStorage.getItem(KV(vh.ref)) || 'null'); } catch (e) {}
     const t = tipoDe(vh), d = vh.datos || {};
     Object.keys(GEO).forEach((k) => { CASOS[k] = { numero: String(D.caso.numero), contacto: (D.caso.contacto && D.caso.contacto.nombre) || D.caso.asegurado, asegurado: D.caso.asegurado,
-      desc: descDe(vh), placa: placaDe(vh), vin: d.vin || '' }; EXTRAS_SOLICITUD[k] = Array.isArray(d.extras) ? d.extras.slice() : []; });
+      desc: descDe(vh), placa: placaDe(vh), vin: d.vin || '' }; EXTRAS_SOLICITUD[k] = Array.isArray(d.extras) ? d.extras.filter((x) => typeof x === 'string') : []; EXTRAS_FILAS[k] = GRILLA && d.grillas && d.grillas[GRILLA.key] && Array.isArray(d.grillas[GRILLA.key].filas) ? d.grillas[GRILLA.key].filas : []; });
     S = est && est.fotos ? est : nuevo(t); if (!est) { S.apariencia = 'ads'; } S.tipo = S.tipo || t; S.fotos = S.fotos || {}; S.tipoSolicitud = tieneTipo(vh.datos || {}) ? t : null;   // V19
     (vh.subidas || []).forEach((x) => { if (x.tipo === 'video') { if (!S.video) S.video = { bytes: 0, subido: true, t: Date.now() }; return; }
       const id = x.tipo === 'documento' ? Object.keys(S.fotos).find((k) => pasoDeId(k) === x.paso) || idDoc(x.paso, 1) : x.paso;
@@ -1114,7 +1172,7 @@ if (!window.CX_TOKEN) render();
       const sinBlob = pendientes().filter((id) => !PEND[MV.cur + '|' + id]);
       if (sinBlob.length) throw new Error('Hay ' + sinBlob.length + ' foto(s) que no alcanzaron a subirse antes de cerrar la app. Vuelve a tomarlas: ' + sinBlob.map(nombreDe).join(', ') + '.');
       if (pendientes().length) throw new Error('Faltan ' + pendientes().length + ' archivo(s) por subir. Revisa tu conexión e intenta de nuevo.');
-      const r = await rpc('auto_enviar_vehiculo', { p_token: TOK, p_riesgo: MV.cur, p_respuestas: { extras: S.extras || [], tipo: S.tipo, otrosDocumentos: S.cxOtros || {} },
+      const r = await rpc('auto_enviar_vehiculo', { p_token: TOK, p_riesgo: MV.cur, p_respuestas: { extras: S.extras || [], grillas: grillasEnvio(), tipo: S.tipo, otrosDocumentos: S.cxOtros || {} },
         p_declaracion: Object.assign({}, S.declaracion, { consentimientos: S.consent || {} }), p_id_cliente: S.cxEnvio || (S.cxEnvio = uid()) });
       if (!r || r.ok === false) throw new Error((r && r.mensaje) || 'No se pudo enviar.');
       salirPantalla(true); const vh = vehDe(MV.cur); if (vh) vh.estado = 'Enviado';
@@ -1143,17 +1201,24 @@ if (!window.CX_TOKEN) render();
       D = await rpc('auto_obtener', { p_token: TOK });
       if (!D || D.error) return pantalla('No pudimos abrir tu inspección', esc((D && D.error) || 'Enlace no válido.') + '<br><br>Pídele a tu asesor un enlace nuevo.');
       if (D.ofrece === false) return pantalla('Esta inspección no está disponible', 'La autoinspección ya no aplica para tu caso. Tu asesor te contactará para coordinar otra modalidad.');
+      // V26 · DEC-334: la grilla que llena el cliente, los tipos del grupo y el recorrido de cada tipo (ya resueltos por la base)
+      GRILLA = ((D.plantilla && D.plantilla.grillas) || []).find((g) => g.key === 'veh_extras' || g.key === 'em_implementos') || null;
+      TIPOS_BASE = Array.isArray(D.plantilla && D.plantilla.tiposGrupo) && D.plantilla.tiposGrupo.length ? D.plantilla.tiposGrupo : null;
+      RECORRIDOS = (D.plantilla && D.plantilla.recorridos && typeof D.plantilla.recorridos === 'object') ? D.plantilla.recorridos : null;
+      NOAPLICA = {}; ((D.plantilla && D.plantilla.pasos) || []).forEach((st) => (st.noAplica || []).forEach((t) => { (NOAPLICA[t] = NOAPLICA[t] || {})[st.id] = true; }));
+      if (TIPOS_BASE) TIPOS_BASE.forEach((t) => { if (!GEO[t.id] && GEO[t.silueta]) GEO[t.id] = GEO[t.silueta]; if (t.nombre) ROTULO_LARGO[t.id] = t.nombre; });   // un tipo nuevo usa la ilustración de su «silueta»
       // caso y vehículo reales
       const rd = (D.riesgo && D.riesgo.datos) || {}, car = tipoSilueta(rd, D.plantilla && D.plantilla.plantilla);   // V18: la regla única (camión y maquinaria incluidos)
       Object.keys(GEO).forEach((t) => { CASOS[t] = { numero: String(D.caso.numero), contacto: (D.caso.contacto && D.caso.contacto.nombre) || D.caso.asegurado, asegurado: D.caso.asegurado,
-        desc: [rd.marca, rd.modelo, rd.anio].filter(Boolean).join(' ') || (D.riesgo.descripcion || ''), placa: rd.placa || '', vin: rd.vin || '' }; EXTRAS_SOLICITUD[t] = Array.isArray(rd.extras) ? rd.extras.slice() : []; });
+        desc: [rd.marca, rd.modelo, rd.anio].filter(Boolean).join(' ') || (D.riesgo.descripcion || ''), placa: rd.placa || '', vin: rd.vin || '' }; EXTRAS_SOLICITUD[t] = Array.isArray(rd.extras) ? rd.extras.filter((x) => typeof x === 'string') : []; EXTRAS_FILAS[t] = GRILLA && rd.grillas && rd.grillas[GRILLA.key] && Array.isArray(rd.grillas[GRILLA.key].filas) ? rd.grillas[GRILLA.key].filas : []; });
       if (!(S.eventos || []).some((e) => e.accion === 'Subió la foto') && S.paso === 'inicio') S.tipo = car;
       S.tipoSolicitud = tieneTipo(rd) ? car : null;   // V19: el tipo del Back-office (null = «Sin tipo»: el cliente lo elige)
       // pasos de la plantilla (columna Autoinspección), en su orden
       const pasos = (D.plantilla && D.plantilla.pasos) || [], M = D.plantilla && D.plantilla.mapa ? D.plantilla.mapa[S.tipo] || D.plantilla.mapa[car] : null;
-      const foto = pasos.filter((st) => !esDoc(st)).map((st) => aPaso(st, M));
+      const recorrido = (k, L) => { const R = RECORRIDOS && RECORRIDOS[k]; if (!Array.isArray(R)) return L.filter((st) => !(NOAPLICA[k] || {})[st.id]); const by = {}; L.forEach((st) => { by[st.id] = st; }); return R.map((id) => by[id]).filter(Boolean); };   // V26 · DEC-329
+      const foto = recorrido(S.tipo, pasos.filter((st) => !esDoc(st))).map((st) => aPaso(st, M));
       if (foto.length) { PASOS_VEH.splice(0, PASOS_VEH.length, ...foto); PASOS_MOTO.splice(0, PASOS_MOTO.length, ...foto); PASOS_MAQ.splice(0, PASOS_MAQ.length, ...foto); }   // V18: también la maquinaria
-      window.__rehacerPasos = (k) => { const M2 = D.plantilla && D.plantilla.mapa ? D.plantilla.mapa[k] : null, f2 = pasos.filter((st) => !esDoc(st)).map((st) => aPaso(st, M2));   // V19
+      window.__rehacerPasos = (k) => { const M2 = D.plantilla && D.plantilla.mapa ? D.plantilla.mapa[k] : null, f2 = recorrido(k, pasos.filter((st) => !esDoc(st))).map((st) => aPaso(st, M2));   // V19
         if (f2.length) { PASOS_VEH.splice(0, PASOS_VEH.length, ...f2); PASOS_MOTO.splice(0, PASOS_MOTO.length, ...f2); PASOS_MAQ.splice(0, PASOS_MAQ.length, ...f2); } };
       AYUDAS_PL = (D.plantilla && D.plantilla.ayudas && typeof D.plantilla.ayudas === 'object') ? D.plantilla.ayudas : null;   // SQL 98
       AYUDAS_PL_NOMBRE = (D.plantilla && D.plantilla.plantilla) || ''; PLANT_VER = (D.plantilla && D.plantilla.version != null) ? String(D.plantilla.version) : '';   // SQL 99: Pesados usa su propia ayuda
