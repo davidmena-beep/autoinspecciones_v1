@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B2E59">
 <title>Autoinspección · Aseguradora del Sur</title>
-<!-- VERSIÓN V26.2 · 02/12/2026 · extras guiados por el botón central: al llegar a un extra, «¿Tu vehículo tiene …?» con «Sí, tomar foto» o «No lo tengo» (el motivo ahí mismo y «Continuar»); en la lista de extras, «Cambiar» corrige la respuesta y «Repetir foto» actualiza la foto; colores como las demás tarjetas (fondo claro, botón principal azul) -->
+<!-- VERSIÓN V26.3 · 04/12/2026 · el video de 360° sigue la casilla «Autoinspección» de su paso en Formularios (SQL 141 · DEC-346): si no está marcada, no se pide -->
+<!-- V26.2 · 02/12/2026 · extras guiados por el botón central: al llegar a un extra, «¿Tu vehículo tiene …?» con «Sí, tomar foto» o «No lo tengo» (el motivo ahí mismo y «Continuar»); en la lista de extras, «Cambiar» corrige la respuesta y «Repetir foto» actualiza la foto; colores como las demás tarjetas (fondo claro, botón principal azul) -->
 <!-- V26.1 · 02/12/2026 · «Agregar un extra que no está» contraído en un botón azul que abre el formulario (sin borde punteado, como las demás tarjetas); «Cuál es» solo con «Otro»; los datos declarados de cada extra en líneas claras (marca y modelo; cantidad × valor = total) -->
 <!-- V26 · 02/12/2026 · extras e implementos con la grilla del formulario (lo de la solicitud: «Lo tengo» con foto o «No lo tengo» con motivo; agregar con catálogo, marca, modelo, cantidad, valor unitario y total; se envían en el formato de las apps, DEC-330); tipos y recorrido de cada tipo leídos de la base (DEC-328, DEC-329, DEC-334); sin la lectura en el celular (la lectura vale en SIRIUS con IA, DEC-331); bienvenida con «equipo»; marco de respaldo sin contorno -->
 <!-- V25.1 · 01/12/2026 · varios equipos en la misma autoinspección («Tus equipos»), como con varios vehículos: cada máquina con su recorrido, su tipo y su envío (DEC-327) -->
@@ -275,6 +276,7 @@ const nombreDe = id => (pasoDe(id) || {}).nombre || (DOCS().find(d => d[0] === i
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const $ = s => document.querySelector(s);
 const FLUJO = ['inicio', 'consent', 'tipo', 'mapa', 'video', 'revision', 'declaracion', 'enviado'];
+let PIDE_VIDEO = true;   // V26.3 · DEC-346: con la plantilla de la base, solo si el paso «Video 360°» tiene marcada la casilla Autoinspección
 const MAQ = ['tractor', 'retroexcavadora', 'bulldozer', 'montacargas', 'cargadora', 'excavadora', 'generico'], VEH = ['sedan', 'suv', 'camioneta', 'moto', 'camion'];   // V18: camión y maquinaria nueva (DEC-299, DEC-301)
 const ROTULO_LARGO = { sedan: 'Sedán o hatchback', suv: 'SUV o Jeep', camioneta: 'Camioneta', moto: 'Moto', camion: 'Camión o pesado', tractor: 'Tractor', retroexcavadora: 'Retroexcavadora', bulldozer: 'Tractor oruga (bulldozer)', cargadora: 'Cargadora frontal', excavadora: 'Excavadora', montacargas: 'Montacargas', generico: 'Otro equipo (generador, compresor…)' };
 function aplicarApariencia() { const a = AP(); document.documentElement.style.setProperty('--p', a.primario); document.documentElement.style.setProperty('--pd', a.oscuro); document.querySelector('meta[name=theme-color]').content = a.oscuro; }
@@ -386,7 +388,7 @@ function renderMapa() {
     grupoP('Documentos', docs.map(([id, n]) => paso(id, n))) + '</details></div>';
   $('#app').innerHTML = shell(cabeza + tarjeta +
     seccionExtras() +
-    (h === tot && !extrasSinDecidir() ? '<button class="btn" onclick="ir(\'video\')">Siguiente: video de 360°</button>' : h === tot ? '<p class="muted" style="margin-top:10px">Indica si tienes cada extra para continuar.</p>' : '<button class="btn btn3" onclick="ir(\'revision\')">Ver lo que llevo</button>'));
+    (h === tot && !extrasSinDecidir() ? (PIDE_VIDEO ? '<button class="btn" onclick="ir(\'video\')">Siguiente: video de 360°</button>' : '<button class="btn" onclick="ir(\'revision\')">Siguiente: revisar lo que llevas</button>') : h === tot ? '<p class="muted" style="margin-top:10px">Indica si tienes cada extra para continuar.</p>' : '<button class="btn btn3" onclick="ir(\'revision\')">Ver lo que llevo</button>'));
   document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => elegirTipo(b.dataset.tipo));
   document.querySelectorAll('[data-paso]').forEach(el => { const f = () => abrirCamara(el.dataset.paso); el.addEventListener('click', f); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }); });
 }
@@ -972,7 +974,7 @@ function revisarVideo(blob, seg, vuelta) {
 function renderRevision() {
   const ids = todos(), falta = ids.filter(id => !S.fotos[id]);
   $('#app').innerHTML = shell('<h1>Revisa lo que llevas</h1><p class="muted">' + (ids.length - falta.length) + ' de ' + ids.length + ' fotos' + (S.video ? ' y el video de 360°' : '') + '. Toca una foto para repetirla.</p><div class="gal">' + ids.map(id => { const f = S.fotos[id]; return '<button data-id="' + id + '" class="' + (f ? '' : 'falta') + '" aria-label="' + esc(nombreDe(id)) + (f ? '' : ', falta') + '">' + (f && (f.mini || f.src) ? '<img alt="" src="' + (f.mini || f.src) + '"><i>✓</i>' : '') + '<span>' + esc(nombreDe(id)) + '</span></button>'; }).join('') + '</div>' +
-    (falta.length ? '<p class="muted" style="margin-top:10px">Faltan ' + falta.length + ' fotos.</p><button class="btn" onclick="ir(\'mapa\')">Volver al mapa</button>' : !S.video ? '<button class="btn" onclick="ir(\'video\')">Falta el video de 360°</button>' : '<button class="btn" onclick="ir(\'declaracion\')">Continuar a la declaración</button>'));
+    (falta.length ? '<p class="muted" style="margin-top:10px">Faltan ' + falta.length + ' fotos.</p><button class="btn" onclick="ir(\'mapa\')">Volver al mapa</button>' : (PIDE_VIDEO && !S.video) ? '<button class="btn" onclick="ir(\'video\')">Falta el video de 360°</button>' : '<button class="btn" onclick="ir(\'declaracion\')">Continuar a la declaración</button>'));
   document.querySelectorAll('.gal button').forEach(b => b.onclick = () => abrirCamara(b.dataset.id));
 }
 function enviar() {
@@ -999,7 +1001,7 @@ function vistaCalificador() {
   if (conGps.length > 1) { const o = conGps[0][1].gps; let max = 0, cual = ''; conGps.forEach(([k, v]) => { const dd = distM(o, v.gps); if (dd > max) { max = dd; cual = k; } }); if (max > REGLAS.distanciaMaxM) al.push('Cambio de ubicación de ' + max + ' m (' + nombreDe(cual) + ')'); conGps.filter(([k, v]) => v.gps.prec > REGLAS.precisionMaxM).forEach(([k, v]) => al.push('Ubicación imprecisa (± ' + v.gps.prec + ' m) en ' + nombreDe(k))); }
   if (fs.length > 1) { const tot = (fs[fs.length - 1][1].t - fs[0][1].t) / 60000; if (tot > REGLAS.minutosTotalMax) al.push('Las fotos tomaron ' + Math.round(tot) + ' minutos en total'); for (let i = 1; i < fs.length; i++) { const gap = (fs[i][1].t - fs[i - 1][1].t) / 60000; if (gap > REGLAS.minutosEntreFotosMax) al.push(Math.round(gap) + ' minutos entre «' + nombreDe(fs[i - 1][0]) + '» y «' + nombreDe(fs[i][0]) + '»'); } }
   fs.filter(([k, v]) => /no verificado/.test(v.validacion || '')).forEach(([k, v]) => al.push('Encuadre no verificado: ' + nombreDe(k)));
-  if (!S.video) al.push('Sin video de 360°'); else if (S.video.vuelta != null && S.video.vuelta < REGLAS.vueltaMinGrados) al.push('Video incompleto: vuelta de ' + S.video.vuelta + '° (mínimo ' + REGLAS.vueltaMinGrados + '°)'); else if (S.video.vuelta == null) al.push('Video sin medición de vuelta: lo verifica el motor de análisis');
+  if (!S.video) { if (PIDE_VIDEO) al.push('Sin video de 360°'); } else if (S.video.vuelta != null && S.video.vuelta < REGLAS.vueltaMinGrados) al.push('Video incompleto: vuelta de ' + S.video.vuelta + '° (mínimo ' + REGLAS.vueltaMinGrados + '°)'); else if (S.video.vuelta == null) al.push('Video sin medición de vuelta: lo verifica el motor de análisis');
   extrasDe().filter(e => e.solicitud && e.tiene === false).forEach(e => al.push('Extra declarado en la solicitud marcado «No lo tengo»: ' + e.nombre + (e.motivo ? ' (' + e.motivo + ')' : '')));
   Object.entries(f).filter(([k, v]) => v && /usada por el cliente/.test(v.validacion || '')).forEach(([k]) => al.push('Foto rechazada por la validación y usada igual: ' + nombreDe(k)));
   const danos = '<tr><td colspan="3" class="muted">En SIRIUS, el motor de daños analiza todas las fotos exteriores y propone las averías al calificador. Esta demostración no detecta daños.</td></tr>';
@@ -1238,6 +1240,7 @@ if (!window.CX_TOKEN) render();
       GRILLA = ((D.plantilla && D.plantilla.grillas) || []).find((g) => g.key === 'veh_extras' || g.key === 'em_implementos') || null;
       TIPOS_BASE = Array.isArray(D.plantilla && D.plantilla.tiposGrupo) && D.plantilla.tiposGrupo.length ? D.plantilla.tiposGrupo : null;
       RECORRIDOS = (D.plantilla && D.plantilla.recorridos && typeof D.plantilla.recorridos === 'object') ? D.plantilla.recorridos : null;
+      if (D.plantilla && Array.isArray(D.plantilla.pasos)) PIDE_VIDEO = D.plantilla.pasos.some((x) => x && (x.id === 'video_360' || (x.guia && x.guia.tipo === 'video')));
       NOAPLICA = {}; ((D.plantilla && D.plantilla.pasos) || []).forEach((st) => (st.noAplica || []).forEach((t) => { (NOAPLICA[t] = NOAPLICA[t] || {})[st.id] = true; }));
       if (TIPOS_BASE) TIPOS_BASE.forEach((t) => { if (!GEO[t.id] && GEO[t.silueta]) GEO[t.id] = GEO[t.silueta]; if (t.nombre) ROTULO_LARGO[t.id] = t.nombre; });   // un tipo nuevo usa la ilustración de su «silueta»
       // caso y vehículo reales
