@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B2E59">
 <title>Autoinspección · Aseguradora del Sur</title>
+<!-- VERSIÓN V26.7 · 07/12/2026 · DEC-360 (SQL 161): la «Comprobación de la foto» de cada paso viene de Formularios (paso.comprobacion: tipo, vista, cobertura, lateralMin, frenteMax, usarIgual); sin ella, la regla de siempre. Mismos valores por defecto (35 %, 1,45, 2,1): nada cambia hasta que se edite en Formularios. Se retira la ayuda de respaldo tomada de «Qué extrae…» (st.ex) -->
 <!-- VERSIÓN V26.6 · 05/12/2026 · campos ligados a la grilla de extras («Mostrar si: tiene filas»): se piden debajo de los extras solo si el vehículo tiene alguno y se envían en respuestas.campos (SQL 148). -->
 <!-- V26.5 · 04/12/2026 · las fotos de documentos se recortan al marco de la guía (como antes de la V26.4); las demás siguen en 16:9 (DEC-348). -->
 <!-- VERSIÓN V26.4 · 04/12/2026 · toda foto sale 16:9 horizontal, hasta 1600×900 (documentos hasta 1920×1080), con la guía completa dentro (DEC-348). -->
@@ -944,9 +945,9 @@ async function validarContenido(id, canvas, recorte) {
       const v = res.filter(o => (moto ? ['motorcycle'] : ['car', 'truck', 'bus']).indexOf(o.class) >= 0).sort((a, b) => b.bbox[2] * b.bbox[3] - a.bbox[2] * a.bbox[3])[0];
       if (!v) return { ok: true, aviso: true, motivo: 'No reconocemos ' + (moto ? 'una moto' : 'un vehículo') + ' en la foto. Toma ' + nom + ' completo dentro del contorno.', huella: hf };
       const cob = v.bbox[2] / canvas.width, asp = v.bbox[2] / v.bbox[3];
-      if (cob < .35) return { ok: true, aviso: true, motivo: 'El vehículo se ve muy lejos. Acércate hasta llenar el contorno.', huella: hf };
-      if (p.valida === 'lateral' && asp < 1.45 && !moto) return { ok: true, aviso: true, motivo: 'Parece una foto de frente o de atrás. Para el lateral, ponte al costado del vehículo.', huella: hf };
-      if (p.valida !== 'lateral' && asp > 2.1 && !moto) return { ok: true, aviso: true, motivo: 'Parece una foto lateral. Para ' + nom + ', ponte ' + (p.valida === 'frente' ? 'delante' : 'detrás') + ' del vehículo.', huella: hf };
+      if (cob < ((p.cmp && p.cmp.cob) || .35)) return { ok: true, aviso: true, motivo: 'El vehículo se ve muy lejos. Acércate hasta llenar el contorno.', huella: hf };
+      if (p.valida === 'lateral' && asp < ((p.cmp && p.cmp.lat) || 1.45) && !moto) return { ok: true, aviso: true, motivo: 'Parece una foto de frente o de atrás. Para el lateral, ponte al costado del vehículo.', huella: hf };
+      if (p.valida !== 'lateral' && asp > ((p.cmp && p.cmp.fre) || 2.1) && !moto) return { ok: true, aviso: true, motivo: 'Parece una foto lateral. Para ' + nom + ', ponte ' + (p.valida === 'frente' ? 'delante' : 'detrás') + ' del vehículo.', huella: hf };
       return { ok: true, huella: hf, conf: Math.round(v.score * 100) }; }
   }
   // VIN y kilometraje: si no se lee, no se rechaza (el OCR del celular puede fallar con una foto buena): se avisa y el cliente decide.
@@ -957,7 +958,7 @@ async function validarContenido(id, canvas, recorte) {
 }
 function rechazo(id, motivo, alUsar, suave) {
   S.rechazos[id] = (S.rechazos[id] || 0) + 1; evento(suave ? 'Lectura no lograda' : 'Foto rechazada por validación', nombreDe(id) + ': ' + motivo); const div = document.createElement('div'); div.className = 'rev'; div.style.background = '#fff'; div.style.color = 'var(--ink)'; div.setAttribute('role', 'alertdialog');
-  div.innerHTML = '<div style="padding:24px;max-width:480px;margin:auto"><div style="width:64px;height:64px;border-radius:50%;background:#fdecea;color:var(--bad);display:grid;place-items:center;font-size:30px;font-weight:900;margin:10px auto 14px">!</div><h1 style="text-align:center">' + (suave ? 'Revisa esta foto' : 'Repite esta foto') + '</h1><p style="text-align:center">' + esc(motivo) + '</p>' + (suave ? '<button class="btn" id="ig">Mi foto se ve bien: continuar</button><button class="btn btn2" id="rp">Tomar de nuevo</button>' : '<button class="btn" id="rp">Tomar de nuevo</button>' + (S.rechazos[id] >= 2 ? '<button class="btn btn2" id="ig">Mi foto es correcta: usarla igual</button><p class="muted" style="text-align:center;font-size:12px">Un ejecutivo la revisará.</p>' : '')) + '</div>';
+  div.innerHTML = '<div style="padding:24px;max-width:480px;margin:auto"><div style="width:64px;height:64px;border-radius:50%;background:#fdecea;color:var(--bad);display:grid;place-items:center;font-size:30px;font-weight:900;margin:10px auto 14px">!</div><h1 style="text-align:center">' + (suave ? 'Revisa esta foto' : 'Repite esta foto') + '</h1><p style="text-align:center">' + esc(motivo) + '</p>' + (suave ? '<button class="btn" id="ig">Mi foto se ve bien: continuar</button><button class="btn btn2" id="rp">Tomar de nuevo</button>' : '<button class="btn" id="rp">Tomar de nuevo</button>' + (S.rechazos[id] >= 2 && (((pasoDe(id) || {}).cmp || {}).usarIgual !== false) ? '<button class="btn btn2" id="ig">Mi foto es correcta: usarla igual</button><p class="muted" style="text-align:center;font-size:12px">Un ejecutivo la revisará.</p>' : '')) + '</div>';
   document.body.appendChild(div); div.querySelector('#rp').onclick = () => { div.remove(); abrirCamara(id, null, true); }; const ig = div.querySelector('#ig'); if (ig) ig.onclick = () => { div.remove(); evento(suave ? 'Continuó sin lectura' : 'Usó una foto rechazada', nombreDe(id)); alUsar(!suave); };
 }
 // ---------- Revisión de la foto (el cliente no ve lecturas ni alertas) ----------
@@ -1067,8 +1068,12 @@ if (!window.CX_TOKEN) render();
     const valida = g.tipo === 'silueta' ? (g.vista.indexOf('lateral') === 0 ? 'lateral' : g.vista) : ocr === 'vin' ? 'vin' : ocr === 'km' ? 'km' : null;
     const q = M && M.pos && M.pos[st.id], vb = M && M.vb; const pos = q && vb ? [q[0] / vb[2], q[1] / vb[3]] : null;
     const G = st.guia || {}, lista = (x) => Array.isArray(x) ? x.slice() : null;   // V23: configuración de captura del paso
-    return { id: st.id, nombre: st.name || st.id, pos, guia: g, ocr: ocr === 'placa' && !/frontal|posterior|placa/.test(st.id) ? null : ocr, valida,
-             grupo: pos ? (st.group || 'Exterior') : 'Interior', texto: G.texto || st.ayuda || (st.auto && st.auto.texto) || (Array.isArray(st.ex) ? st.ex[0] : '') || null, ayuda: ocr === 'vin',
+    // V26.7 · DEC-360: «Comprobación de la foto» de Formularios (SQL 161); sin ella, la regla de siempre
+    const C = st.comprobacion && typeof st.comprobacion === 'object' ? st.comprobacion : null, num = (x, d) => (typeof x === 'number' && isFinite(x) ? x : (x != null && x !== '' && isFinite(+x) ? +x : d));
+    const validaC = !C ? undefined : C.tipo === 'vehiculo' ? (String(C.vista || 'frente').indexOf('lateral') === 0 ? 'lateral' : (C.vista || 'frente')) : C.tipo === 'vin' ? 'vin' : C.tipo === 'km' ? 'km' : null;
+    const cmp = { cob: num(C && C.cobertura, 35) / 100, lat: num(C && C.lateralMin, 1.45), fre: num(C && C.frenteMax, 2.1), usarIgual: !(C && C.usarIgual === false) };
+    return { id: st.id, nombre: st.name || st.id, pos, guia: g, ocr: ocr === 'placa' && !/frontal|posterior|placa/.test(st.id) ? null : ocr, valida: validaC !== undefined ? validaC : valida, cmp,
+             grupo: pos ? (st.group || 'Exterior') : 'Interior', texto: G.texto || st.ayuda || (st.auto && st.auto.texto) || null,   /* V26.7: sin la ayuda de respaldo de «Qué extrae…» */ ayuda: ocr === 'vin',
              orient: G.orientacion || null, zona: G.zona || null, activas: lista(G.activas), bloquean: lista(G.bloquean) };
   }
   // V23: guía de la cámara de un documento del formulario, con la configuración de su paso (sin configuración: el marco de documento de siempre)
