@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V27.1 · 09/12/2026 · iPhone: cámara y micrófono en una sola petición; una sola cámara abierta al cambiar (se cierra la anterior); el audio del inspector
+     se habilita con el toque en «Entrar a la llamada» y, si iOS lo bloquea, «Toca aquí para escuchar al inspector»; la cámara se reabre al volver a la página;
+     aviso para abrir en Safari o Chrome cuando el enlace se abre dentro de otra app. -->
 <!-- VERSIÓN V27.0 · 09/12/2026 · Fase V · V-4 (SQL 168 a 170 · DEC-372 a 378): vista del cliente de la inspección virtual guiada.
      Se abre con el enlace de la visita (index.html?v=<token> redirige aquí). El cliente acepta la videollamada sin grabación, prueba cámara,
      micrófono y ubicación, y entra a la sala de Daily con su propio acceso (función sirius-video). El inspector le indica cada paso desde el
@@ -211,8 +214,9 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     document.getElementById('top').innerHTML = p ? '<div class="k">PASO ' + (n || '·') + ' DE ' + L.length + esc(grupo) + '</div><div class="n">' + esc(p.titulo || (st && st.name) || '') + '</div><div class="x">' + esc(p.texto || (st && st.textoGuia) || '') + '</div>' + ((D.riesgos || []).length > 1 && r ? '<div class="x" style="opacity:.8;font-size:13px">' + esc(vehTxt(r)) + '</div>' : '')
       : '<div class="k">INSPECCIÓN VIRTUAL</div><div class="n">Hola, ya estás en la llamada</div><div class="x">' + esc(nombreI) + ' te indicará cada foto.</div>';
     document.getElementById('guia').innerHTML = p && E.guiaVisible ? svgGuia(guiaDePaso(st), tipoSilueta(r && r.tipo)) : '';
-    document.getElementById('banda').innerHTML = E.inspPresente ? '' : '<div class="banda">' + esc(nombreI) + ' salió un momento de la llamada. Espera aquí.</div>';
+    document.getElementById('banda').innerHTML = E.audioBloq ? '<button class="banda" id="bOir" style="border:0;color:#fff;font:800 16px Mulish,Arial,sans-serif;cursor:pointer">Toca aquí para escuchar al inspector</button>' : E.inspPresente ? '' : '<div class="banda">' + esc(nombreI) + ' salió un momento de la llamada. Espera aquí.</div>';
     document.getElementById('toast').innerHTML = E.toast ? '<div class="toast"><span class="e">' + (E.toast.ok ? '✓' : '!') + '</span><div><b>' + esc(E.toast.t) + '</b><div class="muted small">' + esc(E.toast.s || '') + '</div></div></div>' : '';
+    const bo = document.getElementById('bOir'); if (bo) bo.onclick = () => { const au = document.getElementById('audioInsp'); if (au) sonar(au); };
     const bm = document.getElementById('bMic'); bm.className = 'rb' + (E.micOn ? '' : ' off'); bm.textContent = E.micOn ? 'Mic' : 'Sin mic';
     document.getElementById('bLuz').className = 'rb' + (E.linterna ? ' off' : '');
   }
@@ -229,25 +233,44 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   function aviso(t, s, ok) { E.toast = { t, s, ok: ok !== false }; pintar(); clearTimeout(E.toastT); E.toastT = setTimeout(() => { E.toast = null; if (E.pantalla === 'llamada') pintarLlamada(); }, 3500); }
 
   // ---------------- cámara, micrófono y ubicación ----------------
-  async function abrirCamara(frente) {
-    const cs = { video: { facingMode: { ideal: frente ? 'user' : 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false };
-    const s = await navigator.mediaDevices.getUserMedia(cs); return s;
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const EN_APP = /FBAN|FBAV|Instagram|Line\/|WhatsApp|GSA\//i.test(navigator.userAgent || '');
+  const VIDEO = (frente) => ({ facingMode: { ideal: frente ? 'user' : 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } });
+  async function abrirCamara(frente) { return navigator.mediaDevices.getUserMedia({ video: VIDEO(frente), audio: false }); }
+  function sinCamara() {
+    if (IOS) return EN_APP ? 'Abre este enlace en Safari: toca ⋯ o el ícono de compartir y elige «Abrir en Safari».' : 'Tu iPhone no dejó usar la cámara. Abre el enlace en Safari (iOS 15 o superior) y, en Ajustes › Safari › Cámara y Micrófono, elige «Preguntar» o «Permitir».';
+    return EN_APP ? 'Abre este enlace en Chrome: toca ⋮ y elige «Abrir en Chrome».' : 'Este navegador no permite usar la cámara. Abre el enlace en Chrome (Android) o Safari (iPhone).';
   }
   async function permisos() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Este navegador no permite usar la cámara. Abre el enlace en Chrome (Android) o Safari (iPhone).');
-    if (!E.cam) { try { E.cam = await abrirCamara(false); } catch (e) { throw new Error('No pudimos usar la cámara. Revisa el permiso de cámara del navegador y vuelve a intentar.'); } }
-    if (!E.mic) { try { E.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false }); } catch (e) { throw new Error('No pudimos usar el micrófono. Revisa el permiso del navegador y vuelve a intentar.'); } }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error(sinCamara());
+    if (!E.cam || !E.mic) {
+      // iOS (Safari y los demás navegadores del iPhone): cámara y micrófono en una sola petición; pedirlos por separado puede silenciar la primera pista
+      let s = null; try { s = await navigator.mediaDevices.getUserMedia({ video: VIDEO(false), audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { s = null; }
+      if (s) { E.cam = new MediaStream(s.getVideoTracks()); E.mic = new MediaStream(s.getAudioTracks()); }
+      else {
+        if (!E.cam) { try { E.cam = await abrirCamara(false); } catch (e) { throw new Error(e && e.name === 'NotAllowedError' ? (IOS ? 'No diste permiso para la cámara. En el iPhone: Ajustes › Safari › Cámara › Permitir, y vuelve a abrir el enlace.' : 'No diste permiso para la cámara. Revisa el permiso del navegador y vuelve a intentar.') : sinCamara()); } }
+        if (!E.mic) { try { E.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false }); } catch (e) { throw new Error(IOS ? 'No diste permiso para el micrófono. En el iPhone: Ajustes › Safari › Micrófono › Permitir.' : 'No pudimos usar el micrófono. Revisa el permiso del navegador y vuelve a intentar.'); } }
+      }
+    }
     if (navigator.geolocation && !E.gpsW) { E.gpsW = navigator.geolocation.watchPosition((p) => { E.gps = { lat: p.coords.latitude, lng: p.coords.longitude, prec: Math.round(p.coords.accuracy) }; E.gpsErr = ''; if (E.pantalla === 'prueba') pintar(); },
       (e) => { E.gpsErr = e && e.code === 1 ? 'no diste permiso' : 'no disponible'; if (E.pantalla === 'prueba') pintar(); }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }); }
     try { const c = navigator.connection; if (c && c.effectiveType) E.red = /2g/.test(c.effectiveType) ? 'mala' : 'buena'; } catch (e) {}
     try { if (navigator.wakeLock && !E.wake) E.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   }
-  async function cambiarCamara() {
-    try { const nueva = await abrirCamara(!E.frente), t = nueva.getVideoTracks()[0];
-      if (E.call) await E.call.setInputDevicesAsync({ videoSource: t });
-      (E.cam ? E.cam.getVideoTracks() : []).forEach((x) => x.stop()); E.cam = nueva; E.frente = !E.frente; E.linterna = false; pintar(); }
-    catch (e) { aviso('No se pudo cambiar de cámara', 'Sigue con la cámara actual', false); }
+  // iOS solo permite una cámara abierta: se cierra la actual antes de abrir la otra (y si falla, se vuelve a la de antes)
+  async function ponerCamara(frente) {
+    const vieja = E.cam; (vieja ? vieja.getVideoTracks() : []).forEach((x) => x.stop());
+    let nueva = null; try { nueva = await abrirCamara(frente); } catch (e) { nueva = null; }
+    if (!nueva) { nueva = await abrirCamara(E.frente); frente = E.frente; }
+    if (E.call) await E.call.setInputDevicesAsync({ videoSource: nueva.getVideoTracks()[0] });
+    E.cam = nueva; E.frente = frente; E.linterna = false; pintar();
   }
+  async function cambiarCamara() { try { await ponerCamara(!E.frente); } catch (e) { aviso('No se pudo cambiar de cámara', 'Vuelve a abrir el enlace si la imagen no aparece', false); } }
+  // al volver a la página (iOS detiene la cámara en segundo plano), si la pista terminó se vuelve a abrir
+  async function revisarCamara() { const t = E.cam && E.cam.getVideoTracks()[0]; if (E.unido && t && t.readyState === 'ended') { try { await ponerCamara(E.frente); } catch (e) {} } }
+  // iOS no deja sonar audio sin un toque: se habilita con el toque en «Entrar a la llamada»; si aun así se bloquea, un botón para escuchar
+  function desbloquearAudio() { const au = document.getElementById('audioInsp'); if (!au) return; try { if (!au.srcObject) au.srcObject = new MediaStream(); const p = au.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  function sonar(au) { const p = au.play(); if (p && p.then) p.then(() => { if (E.audioBloq) { E.audioBloq = false; if (E.pantalla === 'llamada') pintarLlamada(); } }, (e) => { if (e && e.name === 'NotAllowedError') { E.audioBloq = true; if (E.pantalla === 'llamada') pintarLlamada(); } }); }
   async function linterna() {
     const t = E.cam && E.cam.getVideoTracks()[0]; if (!t) return;
     try { const cap = t.getCapabilities ? t.getCapabilities() : {}; if (!cap.torch) { aviso('Tu celular no permite encender la linterna desde aquí', 'Acércate a una zona con más luz', false); return; }
@@ -275,7 +298,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     return data || {};
   }
   async function entrar() {
-    E.aviso = '';
+    desbloquearAudio(); E.aviso = '';
     try {
       if (!(D.sala && D.sala.consentimiento)) { const r = await rpc('virtual_consentir', { p_token: TOK, p_id_cliente: uid() }); if (!r || !r.ok) throw new Error((r && r.mensaje) || 'No se pudo registrar tu aceptación'); D.sala = Object.assign({}, D.sala, { consentimiento: { hora: new Date().toISOString() } }); }
       E.pantalla = 'prueba'; E.esperando = ''; pintar();
@@ -316,7 +339,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     const tv = i && i.tracks && i.tracks.video && i.tracks.video.persistentTrack, ta = i && i.tracks && i.tracks.audio && i.tracks.audio.persistentTrack;
     const okV = tv && i.tracks.video.state === 'playable', okA = ta && i.tracks.audio.state === 'playable';
     if (vi) { if (okV) { if (!vi.srcObject || vi.srcObject.getVideoTracks()[0] !== tv) { vi.srcObject = new MediaStream([tv]); vi.play().catch(() => {}); } vi.style.display = ''; if (ini) ini.style.display = 'none'; } else { vi.style.display = 'none'; if (ini) ini.style.display = ''; } }
-    if (au) { if (okA) { if (!au.srcObject || au.srcObject.getAudioTracks()[0] !== ta) { au.srcObject = new MediaStream([ta]); au.play().catch(() => {}); } } else au.srcObject = null; }
+    if (au) { if (okA) { if (!au.srcObject || au.srcObject.getAudioTracks()[0] !== ta) { au.srcObject = new MediaStream([ta]); sonar(au); } } else au.srcObject = null; }
   }
   function enviar(m) { try { if (E.call && E.unido) E.call.sendAppMessage(m, '*'); } catch (e) {} }
   function evento(tipo) { rpc('virtual_evento_cliente', { p_token: TOK, p_tipo: tipo, p_id_cliente: uid() }).catch(() => {}); }
@@ -369,7 +392,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     try { await cargar(); } catch (e) { E.error = 'No pudimos conectarnos. Revisa tu señal y vuelve a abrir el enlace.'; E.pantalla = 'error'; return pintar(); }
     // mientras la sala no abre, la primera pantalla se actualiza sola
     setInterval(() => { if (E.pantalla === 'inicio' && D && D.ventana && !D.ventana.abierta) cargar().catch(() => {}); }, 30000);
-    document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && E.pantalla !== 'fin' && navigator.wakeLock && E.unido) { try { E.wake = await navigator.wakeLock.request('screen'); } catch (e) {} } });
+    document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || E.pantalla === 'fin') return; revisarCamara(); if (navigator.wakeLock && E.unido) { try { E.wake = await navigator.wakeLock.request('screen'); } catch (e) {} } });
   }
   window.addEventListener('beforeunload', () => { try { if (E.call && E.unido) E.call.leave(); } catch (e) {} });
   arranque();
