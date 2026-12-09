@@ -2,9 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>/* V27.0 · Fase V: el enlace de la inspección virtual guiada (?v=<token>) abre la vista del cliente; con ?t= o sin nada, la autoinspección de siempre */ if (/[?&]v=[0-9a-f]{20,}/i.test(location.search)) location.replace('virtual.html' + location.search);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B2E59">
 <title>Autoinspección · Aseguradora del Sur</title>
+<!-- VERSIÓN V27.0 · 09/12/2026 · Fase V · V-4 (SQL 168 a 170): con el enlace de la inspección virtual guiada (?v=<token>) la app abre virtual.html, la vista del cliente de la videollamada con el inspector. La autoinspección (?t=) no cambia. -->
 <!-- VERSIÓN V26.7 · 07/12/2026 · DEC-360 (SQL 161): la «Comprobación de la foto» de cada paso viene de Formularios (paso.comprobacion: tipo, vista, cobertura, lateralMin, frenteMax, usarIgual); sin ella, la regla de siempre. Mismos valores por defecto (35 %, 1,45, 2,1): nada cambia hasta que se edite en Formularios. Se retira la ayuda de respaldo tomada de «Qué extrae…» (st.ex) -->
 <!-- VERSIÓN V26.6 · 05/12/2026 · campos ligados a la grilla de extras («Mostrar si: tiene filas»): se piden debajo de los extras solo si el vehículo tiene alguno y se envían en respuestas.campos (SQL 148). -->
 <!-- V26.5 · 04/12/2026 · las fotos de documentos se recortan al marco de la guía (como antes de la V26.4); las demás siguen en 16:9 (DEC-348). -->
