@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V27.3 · 09/12/2026 · la pantalla de espera ya no parpadea: se arma una vez y solo cambian sus textos (antes se rehacía con cada lectura del GPS y cada reintento, y se recreaba el video). -->
+<!-- V27.2 · 09/12/2026 · los errores de la sala de video se muestran en palabras con su código (exp-room, not-allowed, no-room, connection-error…), nunca «[object Object]»;
+     «Volver a entrar» muestra el motivo; los detalles quedan en la consola del navegador. -->
 <!-- V27.1 · 09/12/2026 · iPhone: cámara y micrófono en una sola petición; una sola cámara abierta al cambiar (se cierra la anterior); el audio del inspector
      se habilita con el toque en «Entrar a la llamada» y, si iOS lo bloquea, «Toca aquí para escuchar al inspector»; la cámara se reabre al volver a la página;
      aviso para abrir en Safari o Chrome cuando el enlace se abre dentro de otra app. -->
@@ -96,6 +99,20 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   let SB = null, D = null;
   const E = { pantalla: 'cargando', acepta: false, cam: null, mic: null, frente: false, linterna: false, micOn: true, gps: null, gpsErr: '', red: 'buena',
               call: null, unido: false, inicio: null, inspPresente: false, paso: null, guiaVisible: true, fotos: 0, toast: null, motivoFin: '', esperando: '', reintento: null, wake: null };
+  // V27.2: el error de Daily (o de la base) en palabras, con su código para el diagnóstico; nunca «[object Object]»
+  const TIPOS_DAILY = { 'exp-room': 'La sala de video ya cerró.', 'exp-token': 'Tu acceso a la sala venció: vuelve a abrir el enlace.', 'nbf-room': 'La sala de video todavía no abre.', 'nbf-token': 'Tu acceso a la sala todavía no es válido.',
+    'no-room': 'La sala de video no existe: pide al inspector que vuelva a entrar.', 'meeting-full': 'La sala de video está llena.', 'not-allowed': 'El servicio de video no dio acceso a la sala.', 'ejected': 'Saliste de la sala de video.',
+    'end-of-life': 'El servicio de video pide actualizar la página.', 'connection-error': 'No se pudo conectar con el servicio de video. Revisa tu señal.' };
+  function textoError(e) {
+    if (!e) return 'Error desconocido';
+    if (typeof e === 'string') return e;
+    const er = e.error && typeof e.error === 'object' ? e.error : null, tipo = (er && er.type) || e.type || '';
+    const crudo = [e.message, typeof e.errorMsg === 'string' ? e.errorMsg : e.errorMsg && e.errorMsg.errorMsg, er && er.msg].find((x) => typeof x === 'string' && x.trim()) || '';
+    if (/payment-method/i.test(crudo)) return 'El servicio de video de Aseguradora del Sur no está habilitado todavía. Avísale al inspector. · código: ' + crudo;
+    if (tipo && TIPOS_DAILY[tipo]) return TIPOS_DAILY[tipo] + (crudo ? ' (' + crudo + ')' : '') + ' · código: ' + tipo;
+    if (crudo) return crudo + (tipo ? ' · código: ' + tipo : '');
+    try { return 'Error: ' + JSON.stringify(e).slice(0, 180); } catch (x) { return 'Error desconocido'; }
+  }
   const rpc = async (fn, args) => { const { data, error } = await SB.rpc(fn, args); if (error) throw error; return data; };
 
   // ---------------- guía del paso (la misma regla de la autoinspección) ----------------
@@ -158,7 +175,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     if (P === 'inicio') return pintarInicio();
     if (P === 'prueba') return pintarPrueba();
     if (P === 'fin') return pintarFin();
-    if (P === 'salio') { $app.innerHTML = cab() + '<main><h1>Saliste de la llamada</h1><p>Puedes volver a entrar mientras la sala esté abierta' + (D && D.ventana ? ' (hasta las ' + esc(hhmm(D.ventana.cierra)) + ')' : '') + '.</p><button class="btn" id="bVolver">Volver a entrar</button></main>';
+    if (P === 'salio') { $app.innerHTML = cab() + '<main><h1>Saliste de la llamada</h1><p>Puedes volver a entrar mientras la sala esté abierta' + (D && D.ventana ? ' (hasta las ' + esc(hhmm(D.ventana.cierra)) + ')' : '') + '.</p>' + (E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '') + '<button class="btn" id="bVolver">Volver a entrar</button></main>';
       document.getElementById('bVolver').onclick = () => entrar(); }
   }
   function pintarInicio() {
@@ -179,20 +196,25 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     const cb = document.getElementById('cAcepta'); cb.onchange = () => { E.acepta = cb.checked; pintar(); };
     document.getElementById('bEntrar').onclick = () => entrar();
   }
+  // V27.3: la pantalla de espera se arma una sola vez y después solo cambian sus textos; antes se rehacía entera con cada lectura del GPS
+  //   y cada reintento (cada 5 s), y el video de la cámara se volvía a crear: la pantalla parpadeaba.
   function pintarPrueba() {
     const nombreI = String((D.visita && D.visita.inspector) || 'El inspector').split(' ')[0];
     const tieneCam = !!E.cam, tieneMic = !!E.mic, ub = E.gps ? 'Ubicación lista' + (E.gps.prec ? ' (± ' + E.gps.prec + ' m)' : '') : E.gpsErr ? 'Sin ubicación: ' + E.gpsErr : 'Buscando tu ubicación…';
     const fila = (ok, txt) => '<li><span class="e ' + (ok === true ? 'si' : ok === false ? 'no' : 'va') + '">' + (ok === true ? '✓' : ok === false ? '!' : '…') + '</span>' + esc(txt) + '</li>';
-    $app.innerHTML = cab() + '<main>' +
-      '<h1>' + esc(E.esperando || (nombreI + ' se unirá en un momento')) + '</h1><p class="muted">Mientras tanto, revisemos que todo funcione.</p>' +
-      '<div class="prev"><video id="vPrev" muted playsinline autoplay></video></div>' +
-      '<ul class="chk">' + fila(tieneCam || null, tieneCam ? 'Cámara lista (' + (E.frente ? 'frontal' : 'trasera') + ')' : 'Activando la cámara…') + fila(tieneMic || null, tieneMic ? 'Micrófono funcionando' : 'Activando el micrófono…') +
-        fila(E.gps ? true : E.gpsErr ? false : null, ub) + fila(E.red === 'buena' ? true : E.red === 'mala' ? false : null, E.red === 'buena' ? 'Conexión buena' : E.red === 'mala' ? 'Conexión débil: acércate al wifi o a mejor señal' : 'Revisando la conexión…') + '</ul>' +
-      (E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '') +
-      '<div class="espera"><span class="dot"></span>' + (E.unido ? 'Esperando al inspector…' : 'Conectando con la sala…') + '</div>' +
-      '<button class="btn btn2" id="bSalir">Salir</button></main>';
-    const vp = document.getElementById('vPrev'); if (E.cam) { vp.srcObject = E.cam; vp.play().catch(() => {}); }
-    document.getElementById('bSalir').onclick = () => salir();
+    const titulo = E.esperando || (nombreI + ' se unirá en un momento');
+    const chk = fila(tieneCam || null, tieneCam ? 'Cámara lista (' + (E.frente ? 'frontal' : 'trasera') + ')' : 'Activando la cámara…') + fila(tieneMic || null, tieneMic ? 'Micrófono funcionando' : 'Activando el micrófono…') +
+      fila(E.gps ? true : E.gpsErr ? false : null, ub) + fila(E.red === 'buena' ? true : E.red === 'mala' ? false : null, E.red === 'buena' ? 'Conexión buena' : E.red === 'mala' ? 'Conexión débil: acércate al wifi o a mejor señal' : 'Revisando la conexión…');
+    const av = E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '', esp = '<span class="dot"></span>' + (E.unido ? 'Esperando al inspector…' : 'Conectando con la sala…');
+    if (!document.getElementById('pPrueba')) {
+      $app.innerHTML = cab() + '<main id="pPrueba"><h1 id="pTit"></h1><p class="muted">Mientras tanto, revisemos que todo funcione.</p>' +
+        '<div class="prev"><video id="vPrev" muted playsinline autoplay></video></div><ul class="chk" id="pChk"></ul><div id="pAviso"></div><div class="espera" id="pEsp"></div>' +
+        '<button class="btn btn2" id="bSalir">Salir</button></main>';
+      document.getElementById('bSalir').onclick = () => salir();
+    }
+    const pon = (id, html) => { const el = document.getElementById(id); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
+    pon('pTit', esc(titulo)); pon('pChk', chk); pon('pAviso', av); pon('pEsp', esp);
+    const vp = document.getElementById('vPrev'); if (E.cam && vp.srcObject !== E.cam) { vp.srcObject = E.cam; vp.play().catch(() => {}); }
   }
   function pintarLlamada() {
     document.body.style.overflow = 'hidden';
@@ -297,6 +319,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     if (error) { let m = ''; try { m = (await error.context.json()).mensaje; } catch (e) {} throw new Error(m || 'No pudimos conectar con la sala. Vuelve a intentar en un momento.'); }
     return data || {};
   }
+  function falloEntrar(e) { console.error('[SIRIUS virtual] entrar', e); if (!E.errorDaily) E.aviso = textoError(e); E.errorDaily = false; if (E.pantalla !== 'prueba' && E.pantalla !== 'salio') E.pantalla = 'inicio'; pintar(); }
   async function entrar() {
     desbloquearAudio(); E.aviso = '';
     try {
@@ -305,12 +328,12 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
       await permisos(); pintar();
       await cargarDaily();
       await unirse();
-    } catch (e) { E.aviso = e.message || String(e); if (E.pantalla !== 'prueba') E.pantalla = 'inicio'; pintar(); }
+    } catch (e) { falloEntrar(e); }
   }
   async function unirse() {
     clearTimeout(E.reintento);
     const a = await acceso();
-    if (!a.ok) { if (a.esperar) { E.esperando = a.mensaje || 'El inspector todavía no abre la sala'; pintar(); E.reintento = setTimeout(() => unirse().catch((e) => { E.aviso = e.message; pintar(); }), 5000); return; }
+    if (!a.ok) { if (a.esperar) { E.esperando = a.mensaje || 'El inspector todavía no abre la sala'; pintar(); E.reintento = setTimeout(() => unirse().catch(falloEntrar), 5000); return; }
       throw new Error(a.mensaje || 'Sin acceso a la sala'); }
     E.esperando = '';
     if (!E.call) {
@@ -326,7 +349,8 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
       c.on('network-quality-change', (ev) => { E.red = ev && ev.threshold === 'very-low' ? 'mala' : 'buena'; });
       c.on('network-connection', (ev) => { if (ev && ev.event === 'interrupted') { E.reconectando = true; aviso('Reconectando…', 'Se cortó la señal un momento', false); } });
       c.on('left-meeting', () => { E.unido = false; if (E.pantalla === 'llamada' && !E.finalizado && !E.saliendo) { E.motivoFin = 'La llamada terminó.'; E.pantalla = 'fin'; pintar(); } });
-      c.on('error', (ev) => { E.aviso = (ev && ev.errorMsg) || 'La videollamada se cortó'; if (!E.finalizado) { E.pantalla = 'salio'; pintar(); } });
+      c.on('error', (ev) => { console.error('[SIRIUS virtual] Daily', ev); E.aviso = textoError(ev); E.errorDaily = true; E.unido = false; if (!E.finalizado) { E.pantalla = 'salio'; pintar(); } });
+      c.on('camera-error', (ev) => { console.warn('[SIRIUS virtual] cámara', ev); });
     }
     await E.call.join({ url: a.url, token: a.token });
   }
