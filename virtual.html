@@ -6,6 +6,15 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.1 · 10/12/2026 · V-5e (prueba de las 06:00 en Android): el giro de la pantalla y del video.
+     · Android: al tocar «Entrar a la llamada» se pide pantalla completa y, con el sensor de movimiento, la pantalla se gira con el celular
+       (screen.orientation.lock), igual que la autoinspección (V24). Así la cámara entrega el video derecho al inspector y los botones, la ventanita
+       del inspector y el título se acomodan en horizontal (botones en columna a la derecha).
+     · iPhone (no permite bloquear el giro ni pantalla completa): si el giro de pantalla está bloqueado y el celular está horizontal, los textos y los
+       botones se giran en la pantalla para que se lean derechos, y se le avisa al inspector cuánto girar el video (giroVideo); el sensor del iPhone
+       tiene el signo contrario al de Android (como en la autoinspección).
+     · orientacion ahora trae giroVideo (grados que el inspector gira el video: 0, 90 o -90; con la cámara frontal, al revés) y camara.
+     · Al salir se deja la pantalla completa y se suelta el giro. -->
 <!-- V28.0 · 10/12/2026 · V-5b (SQL 173-174 · DEC-384 a 386): como la app del inspector y la autoinspección.
      · Cada paso trae su orientación (guia.orientacion). Si el celular no está girado como pide el paso, el cliente ve «Gira el celular» y el
        inspector recibe { t: 'orientacion', fisica, pide, ok }; con SIRIUS_VIRTUAL.orientacion.exigir, «Capturar» responde error 'orientacion' sin tomar la foto.
@@ -82,6 +91,13 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .banda{position:absolute;left:14px;right:14px;top:45%;text-align:center;background:#000a;border-radius:14px;padding:12px;font-weight:800}
 .fin-ic{width:72px;height:72px;border-radius:50%;background:var(--okbg);color:var(--ok);display:grid;place-items:center;font-size:36px;font-weight:900;margin:8px auto 14px}
 .call .guia{left:0;right:0;top:0;bottom:0}
+.call .hud{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;pointer-events:none;transform-origin:50% 50%}
+.call .hud>*{pointer-events:auto}.call .hud .girar{pointer-events:auto}
+.call .hud.ancho .bot{left:auto;right:0;top:0;bottom:0;flex-direction:column;justify-content:center;padding:10px calc(12px + env(safe-area-inset-right,0px)) 10px 12px;background:linear-gradient(90deg,#0000,#000b)}
+.call .hud.ancho .rb{width:50px;height:50px}.call .hud.ancho .rb.salir{width:58px;height:58px;padding:0;border-radius:50%;font-size:13px}
+.call .hud.ancho .insp{right:88px;top:10px;width:116px;height:74px}
+.call .hud.ancho .top{padding:8px 220px 8px 14px}.call .hud.ancho .top .n{font-size:18px}.call .hud.ancho .top .x{font-size:13.5px;max-width:none}
+.call .hud.ancho .toast{right:88px;bottom:12px}.call .hud.ancho .banda{right:88px}
 .call .marco{position:absolute;border:2px solid #ffffffd9;border-radius:10px;box-shadow:0 0 0 9999px #0000005c;pointer-events:none}
 .call .marco .gin{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center}
 .call .marco .gin svg{width:100%;height:100%;filter:drop-shadow(0 1px 2px #0008)}
@@ -246,23 +262,41 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   function pidePaso(st) { const o = String((st && st.guia && st.guia.orientacion) || '').toLowerCase(); if (o === 'horizontal' || o === 'vertical') return o === 'horizontal' ? 'h' : 'v'; return esDocPaso(st) ? 'v' : 'h'; }
   function uiHorizontal() { try { if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf('landscape') === 0; } catch (e) {} if (typeof window.orientation === 'number') return Math.abs(window.orientation) === 90; return window.innerWidth > window.innerHeight; }
   // con el giro de pantalla bloqueado, el sensor de movimiento dice cómo está el celular (como en la autoinspección)
-  function alMovimiento(ev) { const g = ev && ev.accelerationIncludingGravity; if (!g || g.x == null) return; const ax = Math.abs(g.x), ay = Math.abs(g.y);
+  const ES_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function alMovimiento(ev) { const g = ev && ev.accelerationIncludingGravity; if (!g || g.x == null) return; const k = ES_IOS ? -1 : 1, gx = g.x * k, gy = g.y * k, ax = Math.abs(gx), ay = Math.abs(gy);   /* V28.1: el iPhone da el signo contrario */
     let f = null; if (Math.max(ax, ay) >= 2.5) { if (ax > ay * 1.25) f = 'h'; else if (ay > ax * 1.25) f = 'v'; }
-    if (f) { E.orient.sensor = f; E.orient.lado = g.x > 0 ? 1 : -1; } revisarOrientacion(); }
+    if (f) { E.orient.sensor = f; E.orient.lado = gx > 0 ? 1 : -1; } sincronizarGiro(); revisarOrientacion(); }
+  // V28.1 · Android: pantalla completa y giro de la pantalla con el celular (como la autoinspección V24); el iPhone no lo permite
+  let giroPedido = null, giroPedidoEn = 0, giroNoSoporta = false;
+  function pantallaCompleta() { if (ES_IOS || document.fullscreenElement || !document.documentElement.requestFullscreen) return; try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => sincronizarGiro()).catch(() => {}); } catch (e) {} }
+  function giroGestiona() { return !ES_IOS && !!document.fullscreenElement && !!(screen.orientation && screen.orientation.lock) && !giroNoSoporta; }
+  function sincronizarGiro() { if ((E.pantalla !== 'llamada' && E.pantalla !== 'prueba') || !giroGestiona() || !E.orient.sensor) return;
+    const d = E.orient.sensor === 'h' ? 'landscape' : 'portrait', actual = uiHorizontal() ? 'landscape' : 'portrait';
+    if (giroPedido === d && (actual === d || Date.now() - giroPedidoEn < 1500)) return; giroPedido = d; giroPedidoEn = Date.now();
+    screen.orientation.lock(d).catch((e) => { if (e && e.name === 'NotSupportedError') giroNoSoporta = true; }); }
+  setInterval(sincronizarGiro, 300);
+  document.addEventListener('click', () => { if (E.pantalla === 'llamada' || E.pantalla === 'prueba') pantallaCompleta(); }, true);
+  function soltarGiro() { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {} }
+  // capa de textos y botones: en horizontal se reacomoda; si la pantalla no gira (iPhone con el giro bloqueado), se gira la capa
+  function pintarHud() { const hd = document.getElementById('hud'), el = document.getElementById('call'); if (!hd || !el) return; const W = el.clientWidth, H = el.clientHeight, rot = giroFoto();
+    if (rot) { hd.style.width = H + 'px'; hd.style.height = W + 'px'; hd.style.left = ((W - H) / 2) + 'px'; hd.style.top = ((H - W) / 2) + 'px'; hd.style.transform = 'rotate(' + (-rot) + 'deg)'; }
+    else { hd.style.width = ''; hd.style.height = ''; hd.style.left = ''; hd.style.top = ''; hd.style.transform = ''; }
+    hd.classList.toggle('ancho', !!rot || W > H); }
   async function sensorMovimiento() { if (!E.motionOn) { window.addEventListener('devicemotion', alMovimiento); E.motionOn = true; }   // sin permiso, el celular simplemente no envía lecturas
     try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission(); } catch (e) {} }
   function fisica() { const ui = uiHorizontal() ? 'h' : 'v'; return ui === 'h' ? 'h' : (E.orient.sensor || 'v'); }
   // giro de la foto: 0 si la pantalla sigue al celular; ±90 si la pantalla está vertical y el celular horizontal (giro bloqueado)
   function giroFoto() { return !uiHorizontal() && E.orient.sensor === 'h' ? (E.orient.lado > 0 ? -90 : 90) : 0; }
-  function revisarOrientacion() { if (E.pantalla !== 'llamada') return; const st = E.paso ? pasoDe(E.paso.paso) : null; if (!st) return;
-    const f = fisica(), p = pidePaso(st), ok = f === p, k = f + p + (ok ? 1 : 0) + st.id;
-    if (k !== E.orient.enviado) { E.orient.enviado = k; enviar({ t: 'orientacion', fisica: f === 'h' ? 'horizontal' : 'vertical', pide: p === 'h' ? 'horizontal' : 'vertical', ok, paso: st.id }); pintarMarco(); } }
+  function revisarOrientacion() { if (E.pantalla !== 'llamada') return; pintarHud(); const st = E.paso ? pasoDe(E.paso.paso) : null;
+    if (!st) { const gr0 = giroFoto(), gv0 = gr0 ? (E.frente ? -gr0 : gr0) : 0, k0 = 'sin|' + gv0; if (k0 !== E.orient.enviado) { E.orient.enviado = k0; enviar({ t: 'orientacion', fisica: fisica() === 'h' ? 'horizontal' : 'vertical', pide: '', ok: true, paso: '', giroVideo: gv0, camara: E.frente ? 'frontal' : 'trasera' }); } return; }
+    const f = fisica(), p = pidePaso(st), ok = f === p, gr = giroFoto(), gv = gr ? (E.frente ? -gr : gr) : 0, k = f + p + (ok ? 1 : 0) + st.id + '|' + gv + (E.frente ? 'f' : 't');
+    if (k !== E.orient.enviado) { E.orient.enviado = k; enviar({ t: 'orientacion', fisica: f === 'h' ? 'horizontal' : 'vertical', pide: p === 'h' ? 'horizontal' : 'vertical', ok, paso: st.id, giroVideo: gv, camara: E.frente ? 'frontal' : 'trasera' }); pintarMarco(); } }
   // el marco en la pantalla: proporción del paso (16:9, 9:16 o la del documento), con la silueta o el marco dentro
   function cajaMarco(st) { const el = document.getElementById('call'); const W = (el && el.clientWidth) || window.innerWidth, H = (el && el.clientHeight) || window.innerHeight;
     const doc = esDocPaso(st), p = pidePaso(st), rot = giroFoto(), A0 = doc ? (p === 'h' ? 1.6 : 1.6) : (p === 'h' ? 16 / 9 : 9 / 16), A = rot ? 1 / A0 : A0;
     const mw = W * (doc ? 0.86 : 0.94), mh = H * (W > H ? 0.68 : 0.62); let w = mw, h = w / A; if (h > mh) { h = mh; w = h * A; }
     return { x: (W - w) / 2, y: Math.max(H * 0.2, (H - h) / 2), w, h, W, H, rot, A0 }; }
-  function pintarMarco() { const g = document.getElementById('guia'); if (!g) return; const p = E.paso, st = p ? pasoDe(p.paso) : null, r = p ? riesgoDe(p.riesgo) : null;
+  function pintarMarco() { pintarHud(); const g = document.getElementById('guia'); if (!g) return; const p = E.paso, st = p ? pasoDe(p.paso) : null, r = p ? riesgoDe(p.riesgo) : null;
     const gir = document.getElementById('girar'), mal = !!(st && fisica() !== pidePaso(st));
     if (gir) gir.style.display = mal && !E.firmaAb ? 'flex' : 'none';
     if (gir && mal) gir.querySelector('p').innerHTML = 'Esta foto se toma con el celular <b>' + (pidePaso(st) === 'h' ? 'horizontal' : 'vertical') + '</b>. Gíralo y mantenlo así hasta que el inspector la tome.';
@@ -279,10 +313,10 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     const grupo = st && st.group ? ' · ' + String(st.group).toUpperCase() : '';
     const nombreI = String((D.visita && D.visita.inspector) || 'Inspector').split(' ')[0];
     let el = document.getElementById('call');
-    if (!el) { $app.innerHTML = '<div class="call" id="call"><video class="yo" id="vYo" muted playsinline autoplay></video><div class="guia" id="guia"></div><div class="flash" id="flash"></div>' +
-        '<div class="top" id="top"></div><div class="insp"><video id="vInsp" playsinline autoplay muted></video><div class="ini" id="iniI">' + esc(nombreI.charAt(0)) + '</div><span>' + esc(nombreI) + '</span></div>' +
-        '<div id="banda"></div><div id="toast"></div><div class="girar" id="girar" style="display:none" role="alert"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="16" width="44" height="88" rx="9" fill="none" stroke="#fff" stroke-width="5"/><circle cx="60" cy="94" r="3.5" fill="#fff"/></svg><b>Gira el celular</b><p></p></div><div id="firmaL"></div>' +
-        '<div class="bot"><button class="rb" id="bMic" aria-label="Micrófono">Mic</button><button class="rb" id="bLuz" aria-label="Linterna">Luz</button><button class="rb salir" id="bSalirL">Salir</button></div></div>';
+    if (!el) { $app.innerHTML = '<div class="call" id="call"><div id="firmaL"></div><video class="yo" id="vYo" muted playsinline autoplay></video><div class="guia" id="guia"></div><div class="flash" id="flash"></div>' +
+        '<div class="hud" id="hud"><div class="top" id="top"></div><div class="insp"><video id="vInsp" playsinline autoplay muted></video><div class="ini" id="iniI">' + esc(nombreI.charAt(0)) + '</div><span>' + esc(nombreI) + '</span></div>' +
+        '<div id="banda"></div><div id="toast"></div><div class="girar" id="girar" style="display:none" role="alert"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="16" width="44" height="88" rx="9" fill="none" stroke="#fff" stroke-width="5"/><circle cx="60" cy="94" r="3.5" fill="#fff"/></svg><b>Gira el celular</b><p></p></div>' +
+        '<div class="bot"><button class="rb" id="bMic" aria-label="Micrófono">Mic</button><button class="rb" id="bLuz" aria-label="Linterna">Luz</button><button class="rb salir" id="bSalirL">Salir</button></div></div></div>';
       el = document.getElementById('call');
       document.getElementById('bMic').onclick = () => { E.micOn = !E.micOn; try { E.call && E.call.setLocalAudio(E.micOn); } catch (e) {} pintarLlamada(); };
       document.getElementById('bLuz').onclick = () => linterna();
@@ -387,7 +421,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   }
   function falloEntrar(e) { console.error('[SIRIUS virtual] entrar', e); if (!E.errorDaily) E.aviso = textoError(e); E.errorDaily = false; if (E.pantalla !== 'prueba' && E.pantalla !== 'salio') E.pantalla = 'inicio'; pintar(); }
   async function entrar() {
-    desbloquearAudio(); sensorMovimiento(); E.aviso = '';   /* V28: iOS pide permiso del sensor con un toque */
+    desbloquearAudio(); sensorMovimiento(); pantallaCompleta(); E.aviso = '';   /* V28.1: Android en pantalla completa */   /* V28: iOS pide permiso del sensor con un toque */
     try {
       if (!(D.sala && D.sala.consentimiento)) { const r = await rpc('virtual_consentir', { p_token: TOK, p_id_cliente: uid() }); if (!r || !r.ok) throw new Error((r && r.mensaje) || 'No se pudo registrar tu aceptación'); D.sala = Object.assign({}, D.sala, { consentimiento: { hora: new Date().toISOString() } }); }
       E.pantalla = 'prueba'; E.esperando = ''; pintar();
@@ -506,6 +540,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   async function recargarPasos() { try { const r = await rpc('virtual_obtener', { p_token: TOK }); if (r && r.ok) { D.pasos = r.pasos; D.pasosPorRiesgo = r.pasosPorRiesgo; D.riesgos = r.riesgos; } } catch (e) {} }
 
   async function salir() {
+    soltarGiro();   /* V28.1 */
     E.saliendo = true; clearTimeout(E.reintento);
     try { if (E.call) await E.call.leave(); } catch (e) {}
     if (E.unido) evento('salio'); E.unido = false; E.saliendo = false; E.pantalla = 'salio'; pintar();
