@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.2 · 10/12/2026 · V-5f (prueba de las 08:00): el inspector ve lo mismo que se guarda.
+     · «Pedir de nuevo» de una foto anterior: el celular mostraba el título y la indicación del paso en curso (Foto del motor) con el número del paso
+       que se repetía (Parabrisas). Ahora toma el título y la indicación del paso que se repite.
+     · El marco de la foto ocupa todo el espacio libre de la pantalla (sin el título ni los botones), en vez de un 62 a 68 % del alto: la foto guardada
+       es casi todo lo que el cliente ve.
+     · orientacion trae además marco y vista: el rectángulo que se guarda y lo que el cliente ve, en fracciones del cuadro de la cámara (0 a 1), para
+       que la sala dibuje el mismo marco sobre el video.
+     · Bienvenida: la ilustración del tipo de vehículo (la misma vista superior de la autoinspección, recursos/siluetas/sup-<tipo>.png). -->
 <!-- V28.1 · 10/12/2026 · V-5e (prueba de las 06:00 en Android): el giro de la pantalla y del video.
      · Android: al tocar «Entrar a la llamada» se pide pantalla completa y, con el sensor de movimiento, la pantalla se gira con el celular
        (screen.orientation.lock), igual que la autoinspección (V24). Así la cámara entrega el video derecho al inspector y los botones, la ventanita
@@ -56,7 +64,8 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border:0;border-radius:14px;background:var(--p);color:#fff;font:800 16px Mulish,Arial;padding:14px;margin-top:12px;cursor:pointer;box-shadow:0 6px 16px #0b5cad33}
 .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}.btn2{background:#fff;color:var(--p);border:1.5px solid var(--p);box-shadow:none}
 .card{background:var(--soft);border-radius:16px;padding:16px;margin:12px 0}
-.veh b{font-size:17px;display:block}.plate{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:0 8px;font-weight:900;letter-spacing:1px;font-size:14px;margin-top:4px}
+.veh b{font-size:17px;display:block}.veh .sil{display:block;width:100%;max-width:280px;height:auto;margin:2px auto 10px}
+.plate{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:0 8px;font-weight:900;letter-spacing:1px;font-size:14px;margin-top:4px}
 .list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
 .list li i{flex:none;width:22px;height:22px;border-radius:50%;background:#dbe8f7;color:var(--p);display:grid;place-items:center;font-style:normal;font-weight:900;font-size:13px;margin-top:1px}
 .acepta{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1.5px solid var(--line);border-radius:14px;margin-top:14px;cursor:pointer;font-size:15px}
@@ -96,7 +105,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .call .hud.ancho .bot{left:auto;right:0;top:0;bottom:0;flex-direction:column;justify-content:center;padding:10px calc(12px + env(safe-area-inset-right,0px)) 10px 12px;background:linear-gradient(90deg,#0000,#000b)}
 .call .hud.ancho .rb{width:50px;height:50px}.call .hud.ancho .rb.salir{width:58px;height:58px;padding:0;border-radius:50%;font-size:13px}
 .call .hud.ancho .insp{right:88px;top:10px;width:116px;height:74px}
-.call .hud.ancho .top{padding:8px 220px 8px 14px}.call .hud.ancho .top .n{font-size:18px}.call .hud.ancho .top .x{font-size:13.5px;max-width:none}
+.call .hud.ancho .top{padding:8px 220px 8px 14px;background:linear-gradient(#000a,#0000)}.call .hud.ancho .top .n{font-size:18px}.call .hud.ancho .top .x{font-size:13.5px;max-width:none}
 .call .hud.ancho .toast{right:88px;bottom:12px}.call .hud.ancho .banda{right:88px}
 .call .marco{position:absolute;border:2px solid #ffffffd9;border-radius:10px;box-shadow:0 0 0 9999px #0000005c;pointer-events:none}
 .call .marco .gin{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center}
@@ -219,6 +228,10 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     if (P === 'salio') { $app.innerHTML = cab() + '<main><h1>Saliste de la llamada</h1><p>Puedes volver a entrar mientras la sala esté abierta' + (D && D.ventana ? ' (hasta las ' + esc(hhmm(D.ventana.cierra)) + ')' : '') + '.</p>' + (E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '') + '<button class="btn" id="bVolver">Volver a entrar</button></main>';
       document.getElementById('bVolver').onclick = () => entrar(); }
   }
+  // V28.2: la ilustración del tipo de vehículo, la misma vista superior de la autoinspección; config.siluetasBase la cambia. Sin tipo o si no carga, nada.
+  const SIL_BASE = 'https://davidmena-beep.github.io/SiriusBackoffice/recursos/siluetas/';
+  function silDe(x) { const t = x && (x.tipoSilueta || x.tipoId); if (!t || x.tipoPendiente) return ''; const b = (D && D.config && D.config.siluetasBase) || SIL_BASE;
+    return '<img class="sil" src="' + esc(b + 'sup-' + String(t).replace(/[^a-z0-9_-]/gi, '') + '.png') + '" alt="' + esc(x.tipoNombre || '') + '" onerror="this.remove()">'; }
   function pintarInicio() {
     const v = D.visita || {}, c = D.caso || {}, r = (D.riesgos || [])[0], va = D.ventana || {}, abierta = !!va.abierta, prep = D.preparacion || [];
     const nombre = String(c.contacto || c.asegurado || '').split(' ')[0];
@@ -226,7 +239,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     $app.innerHTML = cab() + '<main>' +
       '<h1>Hola' + (nombre ? ', ' + esc(nombre) : '') + '</h1>' +
       '<p>Tu inspección virtual ' + (hoy(v.inicio) ? 'de hoy' : 'del ' + esc(fecha(v.inicio))) + ' a las <b>' + esc(hhmm(v.inicio)) + '</b>' + (v.inspector ? ' con <b>' + esc(v.inspector) + '</b>' : '') + ', de Aseguradora del Sur.</p>' +
-      ((D.riesgos || []).length ? '<div class="card veh">' + D.riesgos.map((x) => '<div style="margin:2px 0"><b>' + esc(descSinPlaca(x) || 'Tu vehículo') + '</b>' + (x.placa ? '<span class="plate">' + esc(x.placa) + '</span>' : '') + '</div>').join('') + '</div>' : '') +
+      ((D.riesgos || []).length ? '<div class="card veh">' + D.riesgos.map((x) => '<div style="margin:2px 0">' + silDe(x) + '<b>' + esc(descSinPlaca(x) || 'Tu vehículo') + '</b>' + (x.placa ? '<span class="plate">' + esc(x.placa) + '</span>' : '') + '</div>').join('') + '</div>' : '') +
       (prep.length ? '<h2>Ten a mano</h2><ul class="list">' + prep.map((t, i) => '<li><i>' + (i + 1) + '</i><span>' + esc(t) + '</span></li>').join('') + '</ul>' : '') +
       '<p class="muted small" style="margin-top:10px">Te pediremos permiso para usar la cámara, el micrófono y tu ubicación.</p>' +
       '<label class="acepta"><input type="checkbox" id="cAcepta"' + (E.acepta || ya ? ' checked' : '') + '><span>' + esc(D.consentimiento || 'Acepto la videollamada. No se graba el video.') + '</span></label>' +
@@ -289,13 +302,27 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   function giroFoto() { return !uiHorizontal() && E.orient.sensor === 'h' ? (E.orient.lado > 0 ? -90 : 90) : 0; }
   function revisarOrientacion() { if (E.pantalla !== 'llamada') return; pintarHud(); const st = E.paso ? pasoDe(E.paso.paso) : null;
     if (!st) { const gr0 = giroFoto(), gv0 = gr0 ? (E.frente ? -gr0 : gr0) : 0, k0 = 'sin|' + gv0; if (k0 !== E.orient.enviado) { E.orient.enviado = k0; enviar({ t: 'orientacion', fisica: fisica() === 'h' ? 'horizontal' : 'vertical', pide: '', ok: true, paso: '', giroVideo: gv0, camara: E.frente ? 'frontal' : 'trasera' }); } return; }
-    const f = fisica(), p = pidePaso(st), ok = f === p, gr = giroFoto(), gv = gr ? (E.frente ? -gr : gr) : 0, k = f + p + (ok ? 1 : 0) + st.id + '|' + gv + (E.frente ? 'f' : 't');
-    if (k !== E.orient.enviado) { E.orient.enviado = k; enviar({ t: 'orientacion', fisica: f === 'h' ? 'horizontal' : 'vertical', pide: p === 'h' ? 'horizontal' : 'vertical', ok, paso: st.id, giroVideo: gv, camara: E.frente ? 'frontal' : 'trasera' }); pintarMarco(); } }
+    const f = fisica(), p = pidePaso(st), ok = f === p, gr = giroFoto(), gv = gr ? (E.frente ? -gr : gr) : 0, mc = ok && E.guiaVisible !== false ? marcoCamara(st) : null, k = f + p + (ok ? 1 : 0) + st.id + '|' + gv + (E.frente ? 'f' : 't') + '|' + (mc ? JSON.stringify(mc) : '');
+    if (k !== E.orient.enviado) { E.orient.enviado = k; enviar(Object.assign({ t: 'orientacion', fisica: f === 'h' ? 'horizontal' : 'vertical', pide: p === 'h' ? 'horizontal' : 'vertical', ok, paso: st.id, giroVideo: gv, camara: E.frente ? 'frontal' : 'trasera' }, mc ? { marco: mc.marco, vista: mc.vista } : {})); pintarMarco(); } }
   // el marco en la pantalla: proporción del paso (16:9, 9:16 o la del documento), con la silueta o el marco dentro
+  // V28.2: el marco es el mayor rectángulo de la proporción del paso dentro del espacio libre (sin el título arriba ni los botones abajo o a la derecha),
+  // medido en la capa de textos (que se gira con el celular en iPhone) y llevado a la pantalla. En horizontal el título queda encima del marco. Antes se limitaba al 62-68 % del alto.
+  const MARCO_HOLGURA = { foto: 0.97, documento: 0.9, margen: 8 };
   function cajaMarco(st) { const el = document.getElementById('call'); const W = (el && el.clientWidth) || window.innerWidth, H = (el && el.clientHeight) || window.innerHeight;
-    const doc = esDocPaso(st), p = pidePaso(st), rot = giroFoto(), A0 = doc ? (p === 'h' ? 1.6 : 1.6) : (p === 'h' ? 16 / 9 : 9 / 16), A = rot ? 1 / A0 : A0;
-    const mw = W * (doc ? 0.86 : 0.94), mh = H * (W > H ? 0.68 : 0.62); let w = mw, h = w / A; if (h > mh) { h = mh; w = h * A; }
-    return { x: (W - w) / 2, y: Math.max(H * 0.2, (H - h) / 2), w, h, W, H, rot, A0 }; }
+    const doc = esDocPaso(st), p = pidePaso(st), rot = giroFoto(), A0 = doc ? 1.6 : (p === 'h' ? 16 / 9 : 9 / 16), A = rot ? 1 / A0 : A0;
+    const hd = document.getElementById('hud'), tp = document.getElementById('top'), bt = hd && hd.querySelector('.bot'), ancho = !!(hd && hd.classList.contains('ancho'));
+    const HW = rot ? H : W, HH = rot ? W : H, m = MARCO_HOLGURA.margen, topH = tp ? tp.offsetHeight : HH * 0.2;
+    const x0 = m, x1 = HW - m - (ancho && bt ? bt.offsetWidth : 0), y0 = (ancho ? 0 : topH) + m,   /* en horizontal el título va encima del marco (con su sombra) */ y1 = HH - m - (!ancho && bt ? bt.offsetHeight : 0);
+    const k = doc ? MARCO_HOLGURA.documento : MARCO_HOLGURA.foto, bw = Math.max(40, x1 - x0) * k, bh = Math.max(40, y1 - y0) * k;
+    let w0 = bw, h0 = w0 / A0; if (h0 > bh) { h0 = bh; w0 = h0 * A0; }
+    const cx = (x0 + x1) / 2 - HW / 2, cy = (y0 + y1) / 2 - HH / 2, t = -rot * Math.PI / 180, ux = W / 2 + cx * Math.cos(t) - cy * Math.sin(t), uy = H / 2 + cx * Math.sin(t) + cy * Math.cos(t);
+    const w = rot ? h0 : w0, h = rot ? w0 : h0;
+    return { x: ux - w / 2, y: uy - h / 2, w, h, W, H, rot, A0, A }; }
+  // V28.2: el marco y lo que el cliente ve, en fracciones del cuadro de la cámara (el que recibe el inspector, sin espejo), para que la sala los dibuje.
+  function marcoCamara(st) { const v = document.getElementById('vYo'); if (!v || !v.videoWidth || !st) return null; const vw = v.videoWidth, vh = v.videoHeight, c = cajaMarco(st),
+      s0 = Math.max(c.W / vw, c.H / vh), ox = (c.W - vw * s0) / 2, oy = (c.H - vh * s0) / 2, r3 = (n) => Math.round(n * 1000) / 1000;
+    const fr = (x, y, w, h) => { let fx = (x - ox) / s0 / vw; const fy = (y - oy) / s0 / vh, fw = w / s0 / vw, fh = h / s0 / vh; if (E.frente) fx = 1 - fx - fw; return { x: r3(fx), y: r3(fy), w: r3(fw), h: r3(fh) }; };
+    return { marco: fr(c.x, c.y, c.w, c.h), vista: fr(0, 0, c.W, c.H), cuadro: vw + 'x' + vh }; }
   function pintarMarco() { pintarHud(); const g = document.getElementById('guia'); if (!g) return; const p = E.paso, st = p ? pasoDe(p.paso) : null, r = p ? riesgoDe(p.riesgo) : null;
     const gir = document.getElementById('girar'), mal = !!(st && fisica() !== pidePaso(st));
     if (gir) gir.style.display = mal && !E.firmaAb ? 'flex' : 'none';
@@ -473,10 +500,12 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     if (m.t === 'paso') { E.paso = { riesgo: m.riesgo, paso: m.paso, titulo: m.titulo, texto: m.texto }; if (E.repetir && E.repetir.paso !== m.paso) E.repetir = null; if (E.pantalla !== 'llamada' && E.unido) E.pantalla = 'llamada';
       if (!pasoDe(m.paso) && !/^(extra|impl|averia)_/.test(String(m.paso || ''))) { await recargarPasos(); } pintar(); return; }
     if (m.t === 'pasos') { await recargarPasos(); pintar(); return; }   /* V28: el inspector cambió el tipo de vehículo */
-    if (m.t === 'repetir') { E.paso = Object.assign({}, E.paso || {}, { riesgo: m.riesgo || (E.paso && E.paso.riesgo), paso: m.paso || (E.paso && E.paso.paso) }); E.repetir = { paso: E.paso.paso, motivo: String(m.motivo || '') }; pintar(); return; }
+    if (m.t === 'repetir') { const p0 = E.paso || {}, pid = m.paso || p0.paso, mismo = pid === p0.paso;   /* V28.2: el título y la indicación son los del paso que se repite */
+      E.paso = { riesgo: m.riesgo || p0.riesgo, paso: pid, titulo: m.titulo || (mismo ? p0.titulo : ''), texto: m.texto || (mismo ? p0.texto : '') }; E.repetir = { paso: pid, motivo: String(m.motivo || '') };
+      E.orient.enviado = ''; pintar(); revisarOrientacion(); return; }
     if (m.t === 'firma') { abrirFirma(m); return; }
     if (m.t === 'firmaCancelar') { E.firmaAb = null; const fl0 = document.getElementById('firmaL'); if (fl0) { fl0.__ab = false; fl0.innerHTML = ''; } pintarMarco(); return; }
-    if (m.t === 'guia') { E.guiaVisible = m.visible !== false; pintar(); return; }
+    if (m.t === 'guia') { E.guiaVisible = m.visible !== false; E.orient.enviado = ''; pintar(); revisarOrientacion(); return; }
     if (m.t === 'linterna') return linterna();
     if (m.t === 'camara') return cambiarCamara();
     if (m.t === 'fin') { E.finalizado = true; try { await E.call.leave(); } catch (e) {} evento('salio'); E.pantalla = 'fin'; pintar(); return; }
