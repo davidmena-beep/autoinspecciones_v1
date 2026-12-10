@@ -6,6 +6,12 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.3 · 10/12/2026 · V-5g (prueba del 60018): la firma y la espera.
+     · Firma: recuadro horizontal de firma (3 a 1), centrado, no ocupa toda la pantalla. El trazo se guarda en proporciones del recuadro, así que al girar el
+       celular se vuelve a dibujar igual, sin deformarse; en Android la pantalla queda vertical mientras se firma. La imagen se guarda siempre en 900 × 300.
+     · Espera: con { t: 'espera', texto } (la sala la manda al terminar las fotos y después de la firma) el celular deja la cámara encendida para el inspector
+       y muestra «Listo, ya tomamos las fotos · Espera las indicaciones de <inspector>»; al recibir la firma, «Gracias, <nombre> · <inspector> está terminando».
+       Un paso, un «repetir» o la firma quitan la espera. -->
 <!-- V28.2 · 10/12/2026 · V-5f (prueba de las 08:00): el inspector ve lo mismo que se guarda.
      · «Pedir de nuevo» de una foto anterior: el celular mostraba el título y la indicación del paso en curso (Foto del motor) con el número del paso
        que se repetía (Parabrisas). Ahora toma el título y la indicación del paso que se repite.
@@ -117,9 +123,14 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .firma{position:absolute;inset:0;background:#fff;color:var(--ink);z-index:4;display:flex;flex-direction:column;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px))}
 .firma .k{font-size:12px;font-weight:900;letter-spacing:.8px;color:var(--muted)}.firma h2{margin:2px 0 6px;font-size:21px;font-weight:900}
 .firma input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:600 16px Mulish,Arial}
-.firma canvas{width:100%;flex:1;min-height:180px;border:1.5px dashed #b9c4d0;border-radius:14px;background:#fbfcfe;touch-action:none;margin-top:6px}
+.firma canvas{display:block;width:100%;max-width:560px;aspect-ratio:3/1;height:auto;flex:none;margin:6px auto 0;border:1.5px dashed #b9c4d0;border-radius:14px;background:#fbfcfe;touch-action:none}
+.firma canvas{background:linear-gradient(to bottom,transparent 74%,#c9d3de 74%,#c9d3de calc(74% + 1.5px),transparent calc(74% + 1.5px)),#fbfcfe}
+.firma .fila{max-width:560px;width:100%;margin:0 auto}.firma .fila .btn{flex:1 1 0;min-width:0}.firma .fila #fEnviar{flex:2 1 0}
+.call .hud .espera{position:absolute;display:block;left:14px;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0px));background:rgba(14,22,33,.88);color:#fff;border-radius:16px;padding:14px 16px;text-align:center;pointer-events:auto}
+.call .hud .espera b{display:block;color:#fff;font-size:18px}.call .hud .espera span{display:block;color:#fff;font-size:14.5px;opacity:.92;margin-top:4px}
+.call .hud.ancho .espera{right:96px;bottom:14px;left:14px}
 .firma .fila{display:flex;gap:10px}.firma .fila .btn{margin-top:12px}
-@media (orientation:landscape) and (max-height:520px){.firma canvas{flex:none;height:150px;min-height:150px}.firma .k,.firma .muted{display:none}}
+@media (orientation:landscape) and (max-height:520px){.firma canvas{max-width:min(560px,calc(36vh * 3))}.firma .k,.firma .muted{display:none}}
 .kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-child{border:0}.kv b{font-weight:800}
 </style>
 </head>
@@ -283,7 +294,9 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   let giroPedido = null, giroPedidoEn = 0, giroNoSoporta = false;
   function pantallaCompleta() { if (ES_IOS || document.fullscreenElement || !document.documentElement.requestFullscreen) return; try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => sincronizarGiro()).catch(() => {}); } catch (e) {} }
   function giroGestiona() { return !ES_IOS && !!document.fullscreenElement && !!(screen.orientation && screen.orientation.lock) && !giroNoSoporta; }
-  function sincronizarGiro() { if ((E.pantalla !== 'llamada' && E.pantalla !== 'prueba') || !giroGestiona() || !E.orient.sensor) return;
+  function sincronizarGiro() { if ((E.pantalla !== 'llamada' && E.pantalla !== 'prueba') || !giroGestiona()) return;
+    if (E.firmaAb) { if (giroPedido !== 'portrait') { giroPedido = 'portrait'; giroPedidoEn = Date.now(); screen.orientation.lock('portrait').catch(() => {}); } return; }   /* V28.3: la firma, siempre vertical */
+    if (!E.orient.sensor) return;
     const d = E.orient.sensor === 'h' ? 'landscape' : 'portrait', actual = uiHorizontal() ? 'landscape' : 'portrait';
     if (giroPedido === d && (actual === d || Date.now() - giroPedidoEn < 1500)) return; giroPedido = d; giroPedidoEn = Date.now();
     screen.orientation.lock(d).catch((e) => { if (e && e.name === 'NotSupportedError') giroNoSoporta = true; }); }
@@ -352,9 +365,11 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     const vy = document.getElementById('vYo'); if (E.cam && vy.srcObject !== E.cam) { vy.srcObject = E.cam; vy.play().catch(() => {}); }
     vy.style.transform = E.frente ? 'scaleX(-1)' : '';
     document.getElementById('top').innerHTML = p ? '<div class="k">PASO ' + (n || '·') + ' DE ' + L.length + esc(grupo) + '</div><div class="n">' + esc(p.titulo || (st && st.name) || '') + '</div><div class="x">' + esc(p.texto || (st && st.textoGuia) || '') + '</div>' + (E.repetir && E.repetir.paso === p.paso ? '<div class="repite">Repite esta foto' + (E.repetir.motivo ? ': ' + esc(E.repetir.motivo) : '') + '</div>' : '') + ((D.riesgos || []).length > 1 && r ? '<div class="x" style="opacity:.8;font-size:13px">' + esc(vehTxt(r)) + '</div>' : '')
+      : E.espera ? '<div class="k">INSPECCIÓN VIRTUAL</div><div class="n">' + esc(E.espera.titulo || 'Listo, ya tomamos las fotos') + '</div>'
       : '<div class="k">INSPECCIÓN VIRTUAL</div><div class="n">Hola, ya estás en la llamada</div><div class="x">' + esc(nombreI) + ' te indicará cada foto.</div>';
     pintarMarco(); revisarOrientacion();   /* V28: marco 16:9 / 9:16 y aviso de giro */
-    document.getElementById('banda').innerHTML = E.audioBloq ? '<button class="banda" id="bOir" style="border:0;color:#fff;font:800 16px Mulish,Arial,sans-serif;cursor:pointer">Toca aquí para escuchar al inspector</button>' : E.inspPresente ? '' : '<div class="banda">' + esc(nombreI) + ' salió un momento de la llamada. Espera aquí.</div>';
+    if (p && E.espera) E.espera = null;
+    document.getElementById('banda').innerHTML = (!E.audioBloq && E.inspPresente && E.espera && !p ? '<div class="espera" role="status"><b>' + esc(E.espera.titulo || 'Listo, ya tomamos las fotos') + '</b><span>' + esc(E.espera.texto || ('Espera las indicaciones de ' + nombreI + '. Puedes hablar con él o ella; no cierres esta pantalla.')) + '</span></div>' : '') + (E.audioBloq ? '<button class="banda" id="bOir" style="border:0;color:#fff;font:800 16px Mulish,Arial,sans-serif;cursor:pointer">Toca aquí para escuchar al inspector</button>' : E.inspPresente ? '' : '<div class="banda">' + esc(nombreI) + ' salió un momento de la llamada. Espera aquí.</div>');
     document.getElementById('toast').innerHTML = E.toast ? '<div class="toast"><span class="e">' + (E.toast.ok ? '✓' : '!') + '</span><div><b>' + esc(E.toast.t) + '</b><div class="muted small">' + esc(E.toast.s || '') + '</div></div></div>' : '';
     const bo = document.getElementById('bOir'); if (bo) bo.onclick = () => { const au = document.getElementById('audioInsp'); if (au) sonar(au); };
     const bm = document.getElementById('bMic'); bm.className = 'rb' + (E.micOn ? '' : ' off'); bm.textContent = E.micOn ? 'Mic' : 'Sin mic';
@@ -497,13 +512,14 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   function deInspector(ev) { try { const P = E.call.participants(), p = Object.keys(P).map((k) => P[k]).find((x) => x.session_id === ev.fromId); return !p || p.owner !== false; } catch (e) { return true; } }
   async function alMensaje(ev) {
     const m = ev && ev.data; if (!m || typeof m !== 'object' || !deInspector(ev)) return;
-    if (m.t === 'paso') { E.paso = { riesgo: m.riesgo, paso: m.paso, titulo: m.titulo, texto: m.texto }; if (E.repetir && E.repetir.paso !== m.paso) E.repetir = null; if (E.pantalla !== 'llamada' && E.unido) E.pantalla = 'llamada';
+    if (m.t === 'paso') { E.espera = null; E.paso = { riesgo: m.riesgo, paso: m.paso, titulo: m.titulo, texto: m.texto }; if (E.repetir && E.repetir.paso !== m.paso) E.repetir = null; if (E.pantalla !== 'llamada' && E.unido) E.pantalla = 'llamada';
       if (!pasoDe(m.paso) && !/^(extra|impl|averia)_/.test(String(m.paso || ''))) { await recargarPasos(); } pintar(); return; }
     if (m.t === 'pasos') { await recargarPasos(); pintar(); return; }   /* V28: el inspector cambió el tipo de vehículo */
-    if (m.t === 'repetir') { const p0 = E.paso || {}, pid = m.paso || p0.paso, mismo = pid === p0.paso;   /* V28.2: el título y la indicación son los del paso que se repite */
+    if (m.t === 'repetir') { E.espera = null; const p0 = E.paso || {}, pid = m.paso || p0.paso, mismo = pid === p0.paso;   /* V28.2: el título y la indicación son los del paso que se repite */
       E.paso = { riesgo: m.riesgo || p0.riesgo, paso: pid, titulo: m.titulo || (mismo ? p0.titulo : ''), texto: m.texto || (mismo ? p0.texto : '') }; E.repetir = { paso: pid, motivo: String(m.motivo || '') };
       E.orient.enviado = ''; pintar(); revisarOrientacion(); return; }
-    if (m.t === 'firma') { abrirFirma(m); return; }
+    if (m.t === 'espera') { E.paso = null; E.repetir = null; E.espera = { texto: String(m.texto || '') }; pintar(); return; }   /* V28.3 */
+    if (m.t === 'firma') { E.espera = null; abrirFirma(m); return; }
     if (m.t === 'firmaCancelar') { E.firmaAb = null; const fl0 = document.getElementById('firmaL'); if (fl0) { fl0.__ab = false; fl0.innerHTML = ''; } pintarMarco(); return; }
     if (m.t === 'guia') { E.guiaVisible = m.visible !== false; E.orient.enviado = ''; pintar(); revisarOrientacion(); return; }
     if (m.t === 'linterna') return linterna();
@@ -542,21 +558,29 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     const r = (D.riesgos || []).map((x) => x.placa).filter(Boolean).join(', ');
     el.innerHTML = '<div class="firma" role="dialog" aria-labelledby="fT"><div class="k">ÚLTIMO PASO</div><h2 id="fT">' + esc(F.texto) + '</h2><div class="muted small">Con tu firma confirmas que se hizo la inspección' + (r ? ' del vehículo ' + esc(r) : '') + ' por videollamada.</div>' +
       '<label class="small" style="font-weight:800;margin-top:12px" for="fNom">Nombre</label><input id="fNom" autocomplete="name" value="' + esc(F.nombre) + '">' +
-      '<label class="small" style="font-weight:800;margin-top:10px">Firma</label><canvas id="fCan" aria-label="Firma con el dedo"></canvas>' +
+      '<label class="small" style="font-weight:800;margin-top:14px;text-align:center">Firma dentro del recuadro</label><canvas id="fCan" aria-label="Firma con el dedo"></canvas>' +
       '<div class="fila"><button class="btn btn2" id="fBorrar">Borrar</button><button class="btn" id="fEnviar" style="flex:2">Enviar firma</button></div><div class="nota">El inspector la verá en su pantalla.</div></div>';
-    const cv = document.getElementById('fCan'), rc = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(rc.width * dpr); cv.height = Math.round(rc.height * dpr);
-    const x = cv.getContext('2d'); x.scale(dpr, dpr); x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#011E41'; let dib = false;
-    const pt = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-    cv.onpointerdown = (e) => { dib = true; cv.setPointerCapture(e.pointerId); const [a, b] = pt(e); x.beginPath(); x.moveTo(a, b); };
-    cv.onpointermove = (e) => { if (!dib) return; const [a, b] = pt(e); x.lineTo(a, b); x.stroke(); E.firmaAb.trazos++; };
-    cv.onpointerup = cv.onpointercancel = () => { dib = false; };
+    const cv = document.getElementById('fCan'); E.firmaAb.trz = E.firmaAb.trz || []; ajustarFirma();
+    const pt = (e) => { const b = cv.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))]; };
+    let tr = null;
+    cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); tr = [pt(e)]; E.firmaAb.trz.push(tr); dibujarFirma(); };
+    cv.onpointermove = (e) => { if (!tr) return; tr.push(pt(e)); E.firmaAb.trazos++; dibujarFirma(); };
+    cv.onpointerup = cv.onpointercancel = () => { tr = null; };
     document.getElementById('fNom').oninput = (e) => { E.firmaAb.nombre = e.target.value; };
-    document.getElementById('fBorrar').onclick = () => { x.clearRect(0, 0, cv.width, cv.height); E.firmaAb.trazos = 0; };
+    document.getElementById('fBorrar').onclick = () => { E.firmaAb.trz = []; E.firmaAb.trazos = 0; dibujarFirma(); };
     document.getElementById('fEnviar').onclick = () => enviarFirma(cv); }
+  // V28.3: el lienzo se ajusta a su tamaño en pantalla (al girar se vuelve a dibujar con las mismas proporciones) y la imagen se arma a 900 × 300.
+  const FIRMA_PNG = { ancho: 900, alto: 300, grosor: 4.2 };
+  function trazarFirma(x, W, H, k) { x.clearRect(0, 0, W, H); x.lineWidth = k; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#011E41';
+    ((E.firmaAb && E.firmaAb.trz) || []).forEach((t) => { if (!t.length) return; x.beginPath(); x.moveTo(t[0][0] * W, t[0][1] * H); if (t.length === 1) x.lineTo(t[0][0] * W + 0.1, t[0][1] * H); t.forEach((q) => x.lineTo(q[0] * W, q[1] * H)); x.stroke(); }); }
+  function ajustarFirma() { const cv = document.getElementById('fCan'); if (!cv || !E.firmaAb) return; const b = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } dibujarFirma(); }
+  function dibujarFirma() { const cv = document.getElementById('fCan'); if (!cv) return; const dpr = Math.min(2, window.devicePixelRatio || 1); trazarFirma(cv.getContext('2d'), cv.width, cv.height, 2.6 * dpr); }
+  window.addEventListener('resize', () => { if (E.firmaAb) setTimeout(ajustarFirma, 120); });
   async function enviarFirma(cv) { const F = E.firmaAb; if (!F || F.enviando) return; const nom = String(F.nombre || '').trim();
     if (nom.length < 3) { aviso('Escribe tu nombre', '', false); return; } if (F.trazos < 8) { aviso('Firma con el dedo en el recuadro', '', false); return; }
     F.enviando = true; const b = document.getElementById('fEnviar'); if (b) { b.disabled = true; b.textContent = 'Enviando…'; }
-    try { const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(cv, 0, 0);
+    try { const o = document.createElement('canvas'); o.width = FIRMA_PNG.ancho; o.height = FIRMA_PNG.alto; const ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); trazarFirma(ox, o.width, o.height, FIRMA_PNG.grosor); ox.globalCompositeOperation = 'destination-over'; ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.globalCompositeOperation = 'source-over';
       const blob = await new Promise((ok) => o.toBlob(ok, 'image/png')), id = uid(), ruta = 'portal/' + TOK + '/firma-' + id.replace(/[^a-zA-Z0-9-]/g, '') + '.png';
       const up = await SB.storage.from('evidencias').upload(ruta, blob, { contentType: 'image/png', upsert: false }); if (up.error && !/exists|Duplicate/i.test(up.error.message || '')) throw new Error('No se pudo subir la firma');
       const g = (await ubicacion()) || {};
@@ -564,7 +588,8 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
         p_meta: { origen: 'Virtual guiada', firma: true, nombre: nom, disp: DISP, prec: g.prec == null ? null : g.prec } });
       if (!r || !r.ok) throw new Error((r && r.mensaje) || 'La base no recibió la firma');
       enviar({ t: 'firmada', id, evidencia: r.id, nombre: nom, hora: new Date().toISOString() }); evento('firmo');
-      E.firmaAb = null; const el = document.getElementById('firmaL'); if (el) { el.__ab = false; el.innerHTML = ''; } aviso('Firma enviada', 'Gracias, ' + nom.split(' ')[0]); pintarMarco();
+      E.firmaAb = null; const el = document.getElementById('firmaL'); if (el) { el.__ab = false; el.innerHTML = ''; } aviso('Firma enviada', 'Gracias, ' + nom.split(' ')[0]);
+      E.paso = null; E.espera = { titulo: 'Gracias, ' + nom.split(' ')[0], texto: String((D.visita && D.visita.inspector) || 'El inspector').split(' ')[0] + ' está terminando la inspección. No cierres esta pantalla.' }; sincronizarGiro(); pintar();   /* V28.3 */
     } catch (e) { F.enviando = false; if (b) { b.disabled = false; b.textContent = 'Enviar firma'; } aviso('No se pudo enviar la firma', e.message || '', false); } }
   async function recargarPasos() { try { const r = await rpc('virtual_obtener', { p_token: TOK }); if (r && r.ok) { D.pasos = r.pasos; D.pasosPorRiesgo = r.pasosPorRiesgo; D.riesgos = r.riesgos; } } catch (e) {} }
 
