@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.6 · 10/12/2026 · SQL 183: equipos y varios vehículos. Los textos dicen «equipo» o «vehículo» según cada bien (riesgos[].bien de SIRIUS_VIRTUAL.bien):
+     «Tu equipo» en la bienvenida y «del equipo …» / «de los vehículos …» en la firma. Sin el SQL 183, «vehículo» como antes. -->
 <!-- V28.5 · 10/12/2026 · prueba de las 22:30: bienvenida en una pantalla y firma más alta.
      · Bienvenida: más compacta (la ilustración del vehículo al lado de su nombre y la placa, «Ten a mano» más junto) y el pie con la aceptación
        y «Entrar a la llamada» queda fijo abajo: el botón se ve sin desplazarse en cualquier celular.
@@ -272,6 +274,10 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
   const SIL_BASE = 'https://davidmena-beep.github.io/SiriusBackoffice/recursos/siluetas/';
   function silDe(x) { const t = x && (x.tipoSilueta || x.tipoId); if (!t || x.tipoPendiente) return ''; const b = (D && D.config && D.config.siluetasBase) || SIL_BASE;
     return '<img class="sil" src="' + esc(b + 'sup-' + String(t).replace(/[^a-z0-9_-]/gi, '') + '.png') + '" alt="' + esc(x.tipoNombre || '') + '" onerror="this.remove()">'; }
+  // V28.6 · SQL 183: los textos de cada clase de bien (vehículo, equipo); sin datos, «vehículo»
+  function bienDe(x) { const b = (x && x.bien) || {}; return { uno: String(b.uno || 'vehículo'), varios: String(b.varios || 'vehículos') }; }
+  function bienFirma() { const R = ((D && D.riesgos) || []).filter((x) => x.placa), u = R.map((x) => bienDe(x).uno), igual = u.every((t) => t === u[0]);
+    if (R.length > 1) return 'de los ' + (igual ? bienDe(R[0]).varios : 'bienes'); return 'del ' + (u[0] || 'vehículo'); }
   function pintarInicio() {
     const v = D.visita || {}, c = D.caso || {}, r = (D.riesgos || [])[0], va = D.ventana || {}, abierta = !!va.abierta, prep = D.preparacion || [];
     const nombre = String(c.contacto || c.asegurado || '').split(' ')[0];
@@ -279,7 +285,7 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
     $app.innerHTML = cab() + '<main class="ini">' +   /* V28.5 */
       '<h1>Hola' + (nombre ? ', ' + esc(nombre) : '') + '</h1>' +
       '<p>Tu inspección virtual ' + (hoy(v.inicio) ? 'de hoy' : 'del ' + esc(fecha(v.inicio))) + ' a las <b>' + esc(hhmm(v.inicio)) + '</b>' + (v.inspector ? ' con <b>' + esc(v.inspector) + '</b>' : '') + ', de Aseguradora del Sur.</p>' +
-      ((D.riesgos || []).length ? '<div class="card veh">' + D.riesgos.map((x) => '<div class="fv">' + silDe(x) + '<div><b>' + esc(descSinPlaca(x) || 'Tu vehículo') + '</b>' + (x.placa ? '<span class="plate">' + esc(x.placa) + '</span>' : '') + '</div></div>').join('') + '</div>' : '') +
+      ((D.riesgos || []).length ? '<div class="card veh">' + D.riesgos.map((x) => '<div class="fv">' + silDe(x) + '<div><b>' + esc(descSinPlaca(x) || ('Tu ' + bienDe(x).uno)) + '</b>' + (x.placa ? '<span class="plate">' + esc(x.placa) + '</span>' : '') + '</div></div>').join('') + '</div>' : '') +
       (prep.length ? '<h2>Ten a mano</h2><ul class="list">' + prep.map((t, i) => '<li><i>' + (i + 1) + '</i><span>' + esc(t) + '</span></li>').join('') + '</ul>' : '') +
       '<div class="pie"><p class="muted perm">Te pediremos permiso para usar la cámara, el micrófono y tu ubicación.</p>' +
       '<label class="acepta"><input type="checkbox" id="cAcepta"' + (E.acepta || ya ? ' checked' : '') + '><span>' + esc(D.consentimiento || 'Acepto la videollamada. No se graba el video.') + '</span></label>' +
@@ -596,7 +602,7 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
   function pintarFirma() { const el = document.getElementById('firmaL'); if (!el) return; const F = E.firmaAb; if (!F) { el.innerHTML = ''; return; }
     if (el.__ab) return; el.__ab = true;
     const r = (D.riesgos || []).map((x) => x.placa).filter(Boolean).join(', ');
-    el.innerHTML = '<div class="firma" role="dialog" aria-labelledby="fT"><div class="k">ÚLTIMO PASO</div><h2 id="fT">' + esc(F.texto) + '</h2><div class="muted small">Con tu firma confirmas que se hizo la inspección' + (r ? ' del vehículo ' + esc(r) : '') + ' por videollamada.</div>' +
+    el.innerHTML = '<div class="firma" role="dialog" aria-labelledby="fT"><div class="k">ÚLTIMO PASO</div><h2 id="fT">' + esc(F.texto) + '</h2><div class="muted small">Con tu firma confirmas que se hizo la inspección' + (r ? ' ' + bienFirma() + ' ' + esc(r) : '') + ' por videollamada.</div>' +
       '<label class="small" style="font-weight:800;margin-top:12px" for="fNom">Nombre</label><input id="fNom" autocomplete="name" value="' + esc(F.nombre) + '">' +
       '<label class="small" style="font-weight:800;margin-top:14px;text-align:center">Firma dentro del recuadro</label><canvas id="fCan" aria-label="Firma con el dedo"></canvas>' +
       '<div class="fila"><button class="btn btn2" id="fBorrar">Borrar</button><button class="btn" id="fEnviar" style="flex:2">Enviar firma</button></div><div class="nota">El inspector la verá en su pantalla.</div></div>';
