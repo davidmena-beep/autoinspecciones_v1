@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.8 · 11/12/2026 · SQL 187 · incidente «canceling statement due to statement timeout» (casos 60052 y anterior): con la base saturada, la foto
+     de la llamada, la firma y los documentos se reintentan solos (SIRIUS_VIRTUAL.reintentos { veces 3, esperaSeg [2, 4, 8] }; la foto ya está en el
+     almacenamiento y virtual_evidencia no la duplica por su id_cliente). Al cliente y a la sala llega el aviso textos.baseLenta, nunca el error técnico. -->
 <!-- V28.7 · 11/12/2026 · SQL 186 · prueba del 60035: el marco usa toda la cámara y los documentos se adelantan antes de la cita.
      · Marco (SIRIUS_VIRTUAL.camara.marco = 'cuadro'): el video se ve completo (sin recortar los bordes) y el marco de la foto es el mayor rectángulo
        16:9, 9:16 o del documento dentro del cuadro de la cámara, con holguraFoto 0.96 y holguraDocumento 0.9; los botones y el título van encima.
@@ -246,6 +249,15 @@ main.pru .pie{padding:4px 0 calc(10px + env(safe-area-inset-bottom,0px))}main.pr
     try { return 'Error: ' + JSON.stringify(e).slice(0, 180); } catch (x) { return 'Error desconocido'; }
   }
   const rpc = async (fn, args) => { const { data, error } = await SB.rpc(fn, args); if (error) throw error; return data; };
+  // V28.8 · SQL 187: si la base tarda (statement timeout 57014) o se corta la red, se reintenta según SIRIUS_VIRTUAL.reintentos { veces, esperaSeg[] };
+  // las llamadas que se reintentan son idempotentes (id_cliente). Al cliente y al inspector nunca llega el error técnico: llega textos.baseLenta.
+  const transitorio = (e) => { let t = ''; try { t = (e && (e.code || '')) + ' ' + (e && e.message ? e.message : JSON.stringify(e)); } catch (x) { t = String(e); }
+    return /57014|statement timeout|canceling statement|Failed to fetch|NetworkError|network|timed? ?out|50[234]|520|upstream|Load failed/i.test(t); };
+  const BASE_LENTA = () => (D && D.baseLenta) || 'La conexión con la base está lenta. Seguimos intentando; la foto no se pierde.';
+  const msgErr = (e) => { if (transitorio(e)) return BASE_LENTA(); const m = e && (e.message || e.error_description); return typeof m === 'string' && m ? m : 'No se pudo completar'; };
+  async function rpcR(fn, args, alReintentar) { const R = (D && D.reintentos) || {}, veces = Number(R.veces) >= 0 ? Number(R.veces) : 3, esp = Array.isArray(R.esperaSeg) && R.esperaSeg.length ? R.esperaSeg : [2, 4, 8];
+    for (let i = 0; ; i++) { try { return await rpc(fn, args); } catch (e) { if (i >= veces || !transitorio(e)) throw e; if (alReintentar) alReintentar(i + 1);
+        await new Promise((ok) => setTimeout(ok, 1000 * (Number(esp[Math.min(i, esp.length - 1)]) || 4))); } } }
 
   // ---------------- guía del paso (la misma regla de la autoinspección) ----------------
   const VISTA = { 'frente': 'frente', 'frontal': 'frente', 'posterior': 'posterior', 'trasera': 'posterior', 'lateral izquierdo': 'lateral_izq', 'lateral_izq': 'lateral_izq', 'lateral derecho': 'lateral_der', 'lateral_der': 'lateral_der' };
@@ -404,10 +416,10 @@ main.pru .pie{padding:4px 0 calc(10px + env(safe-area-inset-bottom,0px))}main.pr
     im.onerror = () => { URL.revokeObjectURL(url); E.aviso = 'No se pudo abrir esa imagen. Elige una foto (JPG o PNG).'; E.pantalla = 'docs'; cerrarDocCam(); pintar(); }; im.src = url; }
   async function subirDoc(x, blob, meta) { if (E.docBusy) return; E.docBusy = true; E.aviso = ''; pintar(); const id = uid(), ruta = 'portal/' + TOK + '/antes-' + id.replace(/[^a-zA-Z0-9-]/g, '') + '.jpg';
     try { const up = await SB.storage.from('evidencias').upload(ruta, blob, { contentType: 'image/jpeg', upsert: false }); if (up.error && !/exists|Duplicate/i.test(up.error.message || '')) throw new Error('No se pudo subir la foto: ' + (up.error.message || 'sin conexión'));
-      const g = E.gps || {}, r = await rpc('virtual_documento', { p_token: TOK, p_paso: x.paso, p_riesgo: String(x.riesgo || ''), p_ruta: ruta, p_lat: g.lat == null ? null : g.lat, p_lng: g.lng == null ? null : g.lng, p_id_cliente: id,
+      const g = E.gps || {}, r = await rpcR('virtual_documento', { p_token: TOK, p_paso: x.paso, p_riesgo: String(x.riesgo || ''), p_ruta: ruta, p_lat: g.lat == null ? null : g.lat, p_lng: g.lng == null ? null : g.lng, p_id_cliente: id,
         p_meta: Object.assign({ disp: DISP, proporcion: 'marco del documento' }, meta || {}) });
       if (!r || !r.ok) throw new Error((r && r.mensaje) || 'La base no recibió el documento');
-      await cargar(); } catch (e) { E.aviso = e.message || String(e); }
+      await cargar(); } catch (e) { E.aviso = msgErr(e); }
     E.docBusy = false; if (E.pantalla === 'docs') pintar(); }
   // V27.3: la pantalla de espera se arma una sola vez y después solo cambian sus textos; antes se rehacía entera con cada lectura del GPS
   //   y cada reintento (cada 5 s), y el video de la cámara se volvía a crear: la pantalla parpadeaba.
@@ -717,7 +729,7 @@ main.pru .pie{padding:4px 0 calc(10px + env(safe-area-inset-bottom,0px))}main.pr
       let up = null; for (let i = 0; i < 2; i++) { up = await SB.storage.from('evidencias').upload(ruta, f.blob, { contentType: 'image/jpeg', upsert: false }); if (!up.error || /exists|Duplicate/i.test(up.error.message || '')) { up.error = null; break; } }
       if (up.error) throw new Error('No se pudo subir la foto: ' + (up.error.message || 'sin conexión'));
       const g = (await gP) || {}; if (g.lat == null && !E.sinUbicAvisado) { E.sinUbicAvisado = true; evento('sinubicacion'); }
-      const r = await rpc('virtual_evidencia', { p_token: TOK, p_paso: paso, p_riesgo: riesgo, p_ruta: ruta, p_tipo: tipo, p_lat: g.lat == null ? null : g.lat, p_lng: g.lng == null ? null : g.lng, p_id_cliente: id,
+      const r = await rpcR('virtual_evidencia', { p_token: TOK, p_paso: paso, p_riesgo: riesgo, p_ruta: ruta, p_tipo: tipo, p_lat: g.lat == null ? null : g.lat, p_lng: g.lng == null ? null : g.lng, p_id_cliente: id,
         p_meta: { origen: 'Virtual guiada', disp: DISP, prec: g.prec == null ? null : g.prec, gpsEdadSeg: g.t ? Math.round((Date.now() - g.t) / 1000) : null, sinGps: g.lat == null ? (E.gpsErr || 'sin señal') : null, ancho: f.ancho, alto: f.alto, orientacion: f.orientacion, giro: f.giro || 0, proporcion: esDocPaso(st0) ? 'marco del documento' : (f.ancho >= f.alto ? '16:9' : '9:16'), camara: E.frente ? 'frontal' : 'trasera' } });
       if (!r || !r.ok) throw new Error((r && r.mensaje) || 'La base no recibió la foto');
       E.fotos += r.mensaje === 'Ya recibida' ? 0 : 1;
@@ -725,7 +737,7 @@ main.pru .pie{padding:4px 0 calc(10px + env(safe-area-inset-bottom,0px))}main.pr
       if (E.repetir && E.repetir.paso === paso) E.repetir = null;
       enviar({ t: 'capturada', id, riesgo, paso, evidencia: r.id, hora, lat: g.lat == null ? null : g.lat, lng: g.lng == null ? null : g.lng, prec: g.prec == null ? null : g.prec, orientacion: f.orientacion, ancho: f.ancho, alto: f.alto });
       aviso('Foto tomada y enviada', ((st && st.name) || (E.paso && E.paso.titulo) || '') + ' · ' + hhmm(hora));
-    } catch (e) { enviar({ t: 'error', id, mensaje: e.message || String(e) }); aviso('No se pudo enviar la foto', 'El inspector te la pedirá de nuevo', false); }
+    } catch (e) { enviar({ t: 'error', id, mensaje: msgErr(e), lenta: transitorio(e) }); aviso('No se pudo enviar la foto', transitorio(e) ? BASE_LENTA() : 'El inspector te la pedirá de nuevo', false); }   /* V28.8: sin el error técnico */
   }
   // ---------------- V28 · firma de quien atendió ----------------
   function abrirFirma(m) { E.firmaAb = { texto: String((m && m.texto) || (D.firma && D.firma.texto) || 'Firma de quien atendió la inspección'), nombre: (E.firmaAb && E.firmaAb.nombre) || String((D.caso && D.caso.contacto) || ''), trazos: 0, enviando: false }; pintarFirma(); pintarMarco(); }
@@ -760,13 +772,13 @@ main.pru .pie{padding:4px 0 calc(10px + env(safe-area-inset-bottom,0px))}main.pr
       const blob = await new Promise((ok) => o.toBlob(ok, 'image/png')), id = uid(), ruta = 'portal/' + TOK + '/firma-' + id.replace(/[^a-zA-Z0-9-]/g, '') + '.png';
       const up = await SB.storage.from('evidencias').upload(ruta, blob, { contentType: 'image/png', upsert: false }); if (up.error && !/exists|Duplicate/i.test(up.error.message || '')) throw new Error('No se pudo subir la firma');
       const g = (await ubicacion()) || {};
-      const r = await rpc('virtual_evidencia', { p_token: TOK, p_paso: 'firma_atiende', p_riesgo: '', p_ruta: ruta, p_tipo: 'foto', p_lat: g.lat == null ? null : g.lat, p_lng: g.lng == null ? null : g.lng, p_id_cliente: id,
+      const r = await rpcR('virtual_evidencia', { p_token: TOK, p_paso: 'firma_atiende', p_riesgo: '', p_ruta: ruta, p_tipo: 'foto', p_lat: g.lat == null ? null : g.lat, p_lng: g.lng == null ? null : g.lng, p_id_cliente: id,
         p_meta: { origen: 'Virtual guiada', firma: true, nombre: nom, disp: DISP, prec: g.prec == null ? null : g.prec } });
       if (!r || !r.ok) throw new Error((r && r.mensaje) || 'La base no recibió la firma');
       enviar({ t: 'firmada', id, evidencia: r.id, nombre: nom, hora: new Date().toISOString() }); evento('firmo');
       E.firmaAb = null; const el = document.getElementById('firmaL'); if (el) { el.__ab = false; el.innerHTML = ''; } aviso('Firma enviada', 'Gracias, ' + nom.split(' ')[0]);
       E.paso = null; E.espera = { titulo: 'Gracias, ' + nom.split(' ')[0], texto: String((D.visita && D.visita.inspector) || 'El inspector').split(' ')[0] + ' está terminando la inspección. No cierres esta pantalla.' }; sincronizarGiro(); pintar();   /* V28.3 */
-    } catch (e) { F.enviando = false; if (b) { b.disabled = false; b.textContent = 'Enviar firma'; } aviso('No se pudo enviar la firma', e.message || '', false); } }
+    } catch (e) { F.enviando = false; if (b) { b.disabled = false; b.textContent = 'Enviar firma'; } aviso('No se pudo enviar la firma', msgErr(e), false); } }
   async function recargarPasos() { try { const r = await rpc('virtual_obtener', { p_token: TOK }); if (r && r.ok) { D.pasos = r.pasos; D.pasosPorRiesgo = r.pasosPorRiesgo; D.riesgos = r.riesgos; } } catch (e) {} }
 
   async function salir() {
