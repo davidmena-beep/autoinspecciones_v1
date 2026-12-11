@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.4 · 10/12/2026 · prueba del 60021: el cliente ve al inspector cuando no hay foto que tomar, y sabe cuándo está por terminar.
+     · Conversación: en espera (terminaron las fotos o ya firmó) el video del inspector ocupa la pantalla y la cámara del cliente queda en un recuadro
+       (el inspector la sigue viendo). Con un paso nuevo o un «repetir», vuelve la cámara a pantalla completa.
+     · Firma: mientras firma, el video del inspector queda visible en un recuadro arriba a la derecha.
+     · «Estamos por terminar»: en los últimos pasos (cliente.porTerminarPasos de SIRIUS_VIRTUAL, 3; 0 lo apaga) el paso muestra el aviso con cuántas fotos faltan
+       (textos cliente.porTerminar, porTerminarTexto con {n} y porTerminarUltima, SQL 182). Si la sala manda faltan en el paso, usa ese número; si no, lo cuenta
+       con los pasos del último vehículo. -->
 <!-- V28.3 · 10/12/2026 · V-5g (prueba del 60018): la firma y la espera.
      · Firma: recuadro horizontal de firma (3 a 1), centrado, no ocupa toda la pantalla. El trazo se guarda en proporciones del recuadro, así que al girar el
        celular se vuelve a dibujar igual, sin deformarse; en Android la pantalla queda vertical mientras se firma. La imagen se guarda siempre en 900 × 300.
@@ -130,6 +137,15 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .call .hud .espera b{display:block;color:#fff;font-size:18px}.call .hud .espera span{display:block;color:#fff;font-size:14.5px;opacity:.92;margin-top:4px}
 .call .hud.ancho .espera{right:96px;bottom:14px;left:14px}
 .firma .fila{display:flex;gap:10px}.firma .fila .btn{margin-top:12px}
+/* V28.4: conversación (en espera, el inspector a pantalla completa) y firma con el inspector a la vista */
+.call.conv .guia,.call.conv .marco{display:none}
+.call.conv .hud .insp,.call.conv .hud.ancho .insp{left:0;right:0;top:0;width:100%;height:100%;border:none;border-radius:0;z-index:-1;background:#0d141f}
+.call.conv .hud .insp video{object-fit:contain}.call.conv .hud .insp span{display:none}.call.conv .hud .insp .ini{font-size:64px}
+.call.conv video.yo{inset:auto;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:86px;height:116px;border-radius:12px;border:2px solid #ffffff55;z-index:3}
+.call.firmando .hud{z-index:5;pointer-events:none}.call.firmando .hud>*:not(.insp){visibility:hidden}.call.firmando .hud .insp{visibility:visible}
+.call.firmando .firma .k,.call.firmando .firma h2,.call.firmando .firma h2+.muted{margin-right:96px}.call.conv .top .n,.call.conv .top .x{max-width:calc(100% - 104px)}
+.call .top .porterm{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-top:8px;max-width:calc(100% - 104px);background:#ffd36a;color:#1d1600;border-radius:12px;padding:6px 12px;font-size:13.5px;font-weight:700}
+.call .top .porterm b{font-weight:900}.call .hud.ancho .top .porterm{max-width:none}
 @media (orientation:landscape) and (max-height:520px){.firma canvas{max-width:min(560px,calc(36vh * 3))}.firma .k,.firma .muted{display:none}}
 .kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-child{border:0}.kv b{font-weight:800}
 </style>
@@ -336,7 +352,18 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
       s0 = Math.max(c.W / vw, c.H / vh), ox = (c.W - vw * s0) / 2, oy = (c.H - vh * s0) / 2, r3 = (n) => Math.round(n * 1000) / 1000;
     const fr = (x, y, w, h) => { let fx = (x - ox) / s0 / vw; const fy = (y - oy) / s0 / vh, fw = w / s0 / vw, fh = h / s0 / vh; if (E.frente) fx = 1 - fx - fw; return { x: r3(fx), y: r3(fy), w: r3(fw), h: r3(fh) }; };
     return { marco: fr(c.x, c.y, c.w, c.h), vista: fr(0, 0, c.W, c.H), cuadro: vw + 'x' + vh }; }
-  function pintarMarco() { pintarHud(); const g = document.getElementById('guia'); if (!g) return; const p = E.paso, st = p ? pasoDe(p.paso) : null, r = p ? riesgoDe(p.riesgo) : null;
+  function modoLlamada() { const el = document.getElementById('call'); if (!el) return;   /* V28.4 */
+    el.classList.toggle('firmando', !!E.firmaAb); el.classList.toggle('conv', !E.firmaAb && !E.paso && !!E.espera); }
+  function faltanDe(p, st, n, L) {   /* V28.4: cuántos pasos faltan contando el actual; null si no se sabe o no es el último vehículo */
+    if (!p || E.repetir) return null; if (p.faltan != null && !isNaN(p.faltan)) return p.faltan;
+    const R = (D && D.riesgos) || [], r = riesgoDe(p.riesgo);
+    if (R.length > 1) { if (!r || R.indexOf(r) !== R.length - 1) return null; const PR = ((D && D.pasosPorRiesgo) || {})[r.id], L2 = (PR && PR.pasos) || L, i = st ? L2.indexOf(st) : -1; return i < 0 ? null : L2.length - i; }
+    return n ? L.length - n + 1 : null; }
+  function porTerminarHtml(p, st, n, L) { const C = (D && D.cliente) || {}, u = C.porTerminarPasos == null ? 3 : Number(C.porTerminarPasos), f = faltanDe(p, st, n, L);
+    if (!u || f == null || f < 1 || f > u) return '';
+    const tx = f === 1 ? String(C.porTerminarUltima || 'Es la última foto.') : String(C.porTerminarTexto || 'Faltan {n} fotos.').replace(/\{n\}/g, String(f));
+    return '<div class="porterm" role="status"><b>' + esc(C.porTerminar || 'Estamos por terminar') + '</b><span>' + esc(tx) + '</span></div>'; }
+  function pintarMarco() { pintarHud(); modoLlamada(); const g = document.getElementById('guia'); if (!g) return; const p = E.paso, st = p ? pasoDe(p.paso) : null, r = p ? riesgoDe(p.riesgo) : null;
     const gir = document.getElementById('girar'), mal = !!(st && fisica() !== pidePaso(st));
     if (gir) gir.style.display = mal && !E.firmaAb ? 'flex' : 'none';
     if (gir && mal) gir.querySelector('p').innerHTML = 'Esta foto se toma con el celular <b>' + (pidePaso(st) === 'h' ? 'horizontal' : 'vertical') + '</b>. Gíralo y mantenlo así hasta que el inspector la tome.';
@@ -364,7 +391,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
       pistaInsp(); }
     const vy = document.getElementById('vYo'); if (E.cam && vy.srcObject !== E.cam) { vy.srcObject = E.cam; vy.play().catch(() => {}); }
     vy.style.transform = E.frente ? 'scaleX(-1)' : '';
-    document.getElementById('top').innerHTML = p ? '<div class="k">PASO ' + (n || '·') + ' DE ' + L.length + esc(grupo) + '</div><div class="n">' + esc(p.titulo || (st && st.name) || '') + '</div><div class="x">' + esc(p.texto || (st && st.textoGuia) || '') + '</div>' + (E.repetir && E.repetir.paso === p.paso ? '<div class="repite">Repite esta foto' + (E.repetir.motivo ? ': ' + esc(E.repetir.motivo) : '') + '</div>' : '') + ((D.riesgos || []).length > 1 && r ? '<div class="x" style="opacity:.8;font-size:13px">' + esc(vehTxt(r)) + '</div>' : '')
+    document.getElementById('top').innerHTML = p ? '<div class="k">PASO ' + (n || '·') + ' DE ' + L.length + esc(grupo) + '</div><div class="n">' + esc(p.titulo || (st && st.name) || '') + '</div><div class="x">' + esc(p.texto || (st && st.textoGuia) || '') + '</div>' + porTerminarHtml(p, st, n, L) + (E.repetir && E.repetir.paso === p.paso ? '<div class="repite">Repite esta foto' + (E.repetir.motivo ? ': ' + esc(E.repetir.motivo) : '') + '</div>' : '') + ((D.riesgos || []).length > 1 && r ? '<div class="x" style="opacity:.8;font-size:13px">' + esc(vehTxt(r)) + '</div>' : '')
       : E.espera ? '<div class="k">INSPECCIÓN VIRTUAL</div><div class="n">' + esc(E.espera.titulo || 'Listo, ya tomamos las fotos') + '</div>'
       : '<div class="k">INSPECCIÓN VIRTUAL</div><div class="n">Hola, ya estás en la llamada</div><div class="x">' + esc(nombreI) + ' te indicará cada foto.</div>';
     pintarMarco(); revisarOrientacion();   /* V28: marco 16:9 / 9:16 y aviso de giro */
@@ -512,7 +539,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
   function deInspector(ev) { try { const P = E.call.participants(), p = Object.keys(P).map((k) => P[k]).find((x) => x.session_id === ev.fromId); return !p || p.owner !== false; } catch (e) { return true; } }
   async function alMensaje(ev) {
     const m = ev && ev.data; if (!m || typeof m !== 'object' || !deInspector(ev)) return;
-    if (m.t === 'paso') { E.espera = null; E.paso = { riesgo: m.riesgo, paso: m.paso, titulo: m.titulo, texto: m.texto }; if (E.repetir && E.repetir.paso !== m.paso) E.repetir = null; if (E.pantalla !== 'llamada' && E.unido) E.pantalla = 'llamada';
+    if (m.t === 'paso') { E.espera = null; E.paso = { riesgo: m.riesgo, paso: m.paso, titulo: m.titulo, texto: m.texto, faltan: m.faltan == null ? null : Number(m.faltan) }; if (E.repetir && E.repetir.paso !== m.paso) E.repetir = null; if (E.pantalla !== 'llamada' && E.unido) E.pantalla = 'llamada';
       if (!pasoDe(m.paso) && !/^(extra|impl|averia)_/.test(String(m.paso || ''))) { await recargarPasos(); } pintar(); return; }
     if (m.t === 'pasos') { await recargarPasos(); pintar(); return; }   /* V28: el inspector cambió el tipo de vehículo */
     if (m.t === 'repetir') { E.espera = null; const p0 = E.paso || {}, pid = m.paso || p0.paso, mismo = pid === p0.paso;   /* V28.2: el título y la indicación son los del paso que se repite */
