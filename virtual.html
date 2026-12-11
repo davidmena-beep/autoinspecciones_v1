@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.5 · 10/12/2026 · prueba de las 22:30: bienvenida en una pantalla y firma más alta.
+     · Bienvenida: más compacta (la ilustración del vehículo al lado de su nombre y la placa, «Ten a mano» más junto) y el pie con la aceptación
+       y «Entrar a la llamada» queda fijo abajo: el botón se ve sin desplazarse en cualquier celular.
+     · Firma: el recuadro es un cuarto más alto (de 3 a 1 pasa a 12 a 5); sigue siendo horizontal. La imagen se guarda en 900 × 375. -->
 <!-- V28.4 · 10/12/2026 · prueba del 60021: el cliente ve al inspector cuando no hay foto que tomar, y sabe cuándo está por terminar.
      · Conversación: en espera (terminaron las fotos o ya firmó) el video del inspector ocupa la pantalla y la cámara del cliente queda en un recuadro
        (el inspector la sigue viendo). Con un paso nuevo o un «repetir», vuelve la cámara a pantalla completa.
@@ -84,6 +88,15 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .acepta{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1.5px solid var(--line);border-radius:14px;margin-top:14px;cursor:pointer;font-size:15px}
 .acepta input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--p)}
 .nota{font-size:13px;color:var(--muted);text-align:center;margin-top:10px}
+/* V28.5: bienvenida en una pantalla; el pie (aceptación y «Entrar a la llamada») queda fijo abajo */
+main.ini{padding:14px 18px 0;display:flex;flex-direction:column}
+main.ini h1{font-size:21px;margin:0 0 4px}main.ini>p{font-size:15px;line-height:1.4;margin:0 0 8px}
+main.ini .card.veh{padding:10px 12px;margin:6px 0}main.ini .veh .fv{display:flex;align-items:center;gap:12px;margin:2px 0}
+main.ini .veh .sil{width:42%;max-width:150px;max-height:80px;object-fit:contain;margin:0;flex:none}main.ini .veh .fv b{font-size:16px;line-height:1.25}
+main.ini h2{margin:10px 0 2px}main.ini .list li{padding:3px 0;font-size:14.5px}
+main.ini .pie{position:sticky;bottom:0;margin:auto -18px 0;padding:8px 18px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;box-shadow:0 -10px 14px -12px #0b2e5940}
+main.ini .pie .acepta{margin-top:4px;padding:10px 12px;font-size:14px;line-height:1.4;gap:10px}main.ini .pie .btn{margin-top:8px;min-height:50px}main.ini .pie .nota{margin:6px 0 0;font-size:12.5px}
+main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
 .aviso{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;margin-top:12px}
 .err{background:#fdecea;color:var(--bad)}
 .chk{list-style:none;padding:0;margin:14px 0}.chk li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -130,7 +143,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .firma{position:absolute;inset:0;background:#fff;color:var(--ink);z-index:4;display:flex;flex-direction:column;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px))}
 .firma .k{font-size:12px;font-weight:900;letter-spacing:.8px;color:var(--muted)}.firma h2{margin:2px 0 6px;font-size:21px;font-weight:900}
 .firma input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:600 16px Mulish,Arial}
-.firma canvas{display:block;width:100%;max-width:560px;aspect-ratio:3/1;height:auto;flex:none;margin:6px auto 0;border:1.5px dashed #b9c4d0;border-radius:14px;background:#fbfcfe;touch-action:none}
+.firma canvas{display:block;width:100%;max-width:560px;aspect-ratio:12/5;height:auto;flex:none;margin:6px auto 0;border:1.5px dashed #b9c4d0;border-radius:14px;background:#fbfcfe;touch-action:none}
 .firma canvas{background:linear-gradient(to bottom,transparent 74%,#c9d3de 74%,#c9d3de calc(74% + 1.5px),transparent calc(74% + 1.5px)),#fbfcfe}
 .firma .fila{max-width:560px;width:100%;margin:0 auto}.firma .fila .btn{flex:1 1 0;min-width:0}.firma .fila #fEnviar{flex:2 1 0}
 .call .hud .espera{position:absolute;display:block;left:14px;right:14px;bottom:calc(120px + env(safe-area-inset-bottom,0px));background:rgba(14,22,33,.88);color:#fff;border-radius:16px;padding:14px 16px;text-align:center;pointer-events:auto}
@@ -146,7 +159,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
 .call.firmando .firma .k,.call.firmando .firma h2,.call.firmando .firma h2+.muted{margin-right:96px}.call.conv .top .n,.call.conv .top .x{max-width:calc(100% - 104px)}
 .call .top .porterm{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-top:8px;max-width:calc(100% - 104px);background:#ffd36a;color:#1d1600;border-radius:12px;padding:6px 12px;font-size:13.5px;font-weight:700}
 .call .top .porterm b{font-weight:900}.call .hud.ancho .top .porterm{max-width:none}
-@media (orientation:landscape) and (max-height:520px){.firma canvas{max-width:min(560px,calc(36vh * 3))}.firma .k,.firma .muted{display:none}}
+@media (orientation:landscape) and (max-height:520px){.firma canvas{max-width:min(560px,calc(36vh * 2.4))}.firma .k,.firma .muted{display:none}}
 .kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-child{border:0}.kv b{font-weight:800}
 </style>
 </head>
@@ -263,17 +276,17 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     const v = D.visita || {}, c = D.caso || {}, r = (D.riesgos || [])[0], va = D.ventana || {}, abierta = !!va.abierta, prep = D.preparacion || [];
     const nombre = String(c.contacto || c.asegurado || '').split(' ')[0];
     const ya = !!(D.sala && D.sala.consentimiento);
-    $app.innerHTML = cab() + '<main>' +
+    $app.innerHTML = cab() + '<main class="ini">' +   /* V28.5 */
       '<h1>Hola' + (nombre ? ', ' + esc(nombre) : '') + '</h1>' +
       '<p>Tu inspección virtual ' + (hoy(v.inicio) ? 'de hoy' : 'del ' + esc(fecha(v.inicio))) + ' a las <b>' + esc(hhmm(v.inicio)) + '</b>' + (v.inspector ? ' con <b>' + esc(v.inspector) + '</b>' : '') + ', de Aseguradora del Sur.</p>' +
-      ((D.riesgos || []).length ? '<div class="card veh">' + D.riesgos.map((x) => '<div style="margin:2px 0">' + silDe(x) + '<b>' + esc(descSinPlaca(x) || 'Tu vehículo') + '</b>' + (x.placa ? '<span class="plate">' + esc(x.placa) + '</span>' : '') + '</div>').join('') + '</div>' : '') +
+      ((D.riesgos || []).length ? '<div class="card veh">' + D.riesgos.map((x) => '<div class="fv">' + silDe(x) + '<div><b>' + esc(descSinPlaca(x) || 'Tu vehículo') + '</b>' + (x.placa ? '<span class="plate">' + esc(x.placa) + '</span>' : '') + '</div></div>').join('') + '</div>' : '') +
       (prep.length ? '<h2>Ten a mano</h2><ul class="list">' + prep.map((t, i) => '<li><i>' + (i + 1) + '</i><span>' + esc(t) + '</span></li>').join('') + '</ul>' : '') +
-      '<p class="muted small" style="margin-top:10px">Te pediremos permiso para usar la cámara, el micrófono y tu ubicación.</p>' +
+      '<div class="pie"><p class="muted perm">Te pediremos permiso para usar la cámara, el micrófono y tu ubicación.</p>' +
       '<label class="acepta"><input type="checkbox" id="cAcepta"' + (E.acepta || ya ? ' checked' : '') + '><span>' + esc(D.consentimiento || 'Acepto la videollamada. No se graba el video.') + '</span></label>' +
       (abierta ? '' : '<div class="aviso">La sala abre a las ' + esc(hhmm(va.abre)) + '. Esta página se actualiza sola.</div>') +
       (E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '') +
       '<button class="btn" id="bEntrar"' + (abierta && (E.acepta || ya) ? '' : ' disabled') + '>Entrar a la llamada</button>' +
-      '<p class="nota">Si se corta, vuelve a abrir este mismo enlace.' + (va.cierra ? ' Válido hasta ' + (hoy(va.cierra) ? 'hoy ' : '') + esc(hhmm(va.cierra)) + '.' : '') + '</p></main>';
+      '<p class="nota">Si se corta, vuelve a abrir este mismo enlace.' + (va.cierra ? ' Válido hasta ' + (hoy(va.cierra) ? 'hoy ' : '') + esc(hhmm(va.cierra)) + '.' : '') + '</p></div></main>';
     const cb = document.getElementById('cAcepta'); cb.onchange = () => { E.acepta = cb.checked; pintar(); };
     document.getElementById('bEntrar').onclick = () => entrar();
   }
@@ -597,7 +610,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.small{font-size:13px
     document.getElementById('fBorrar').onclick = () => { E.firmaAb.trz = []; E.firmaAb.trazos = 0; dibujarFirma(); };
     document.getElementById('fEnviar').onclick = () => enviarFirma(cv); }
   // V28.3: el lienzo se ajusta a su tamaño en pantalla (al girar se vuelve a dibujar con las mismas proporciones) y la imagen se arma a 900 × 300.
-  const FIRMA_PNG = { ancho: 900, alto: 300, grosor: 4.2 };
+  const FIRMA_PNG = { ancho: 900, alto: 375, grosor: 4.2 };   /* V28.5: 12 a 5 */
   function trazarFirma(x, W, H, k) { x.clearRect(0, 0, W, H); x.lineWidth = k; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#011E41';
     ((E.firmaAb && E.firmaAb.trz) || []).forEach((t) => { if (!t.length) return; x.beginPath(); x.moveTo(t[0][0] * W, t[0][1] * H); if (t.length === 1) x.lineTo(t[0][0] * W + 0.1, t[0][1] * H); t.forEach((q) => x.lineTo(q[0] * W, q[1] * H)); x.stroke(); }); }
   function ajustarFirma() { const cv = document.getElementById('fCan'); if (!cv || !E.firmaAb) return; const b = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
