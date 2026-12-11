@@ -6,6 +6,18 @@
 <meta name="theme-color" content="#0B2E59">
 <meta name="robots" content="noindex">
 <title>Inspección virtual · Aseguradora del Sur</title>
+<!-- V28.7 · 11/12/2026 · SQL 186 · prueba del 60035: el marco usa toda la cámara y los documentos se adelantan antes de la cita.
+     · Marco (SIRIUS_VIRTUAL.camara.marco = 'cuadro'): el video se ve completo (sin recortar los bordes) y el marco de la foto es el mayor rectángulo
+       16:9, 9:16 o del documento dentro del cuadro de la cámara, con holguraFoto 0.96 y holguraDocumento 0.9; los botones y el título van encima.
+       Antes el marco se encogía para no tocar los botones y usaba un 74 % del ancho de la cámara: el cliente tenía que alejarse de más.
+       Con camara.marco = 'pantalla', como antes. camara.zoomMinimo: si el celular lo permite, la cámara abre con su zoom mínimo (más ángulo).
+       camara.ancho y camara.alto: la resolución que se pide (1920 × 1080; para probar 4:3, 1920 × 1440).
+     · Documentos antes de la cita (documentos de virtual_obtener · SIRIUS_VIRTUAL.documentosAntes), como en el autoagendamiento: barra inferior
+       «Mi inspección · Documentos» con el número de pendientes; en Documentos, el recordatorio «Tu inspección sigue en pie: … entra a la llamada»
+       y una fila por documento de cada bien (pasos del grupo Documentos de su formulario) con «Fotografiar» (cámara con el marco del documento o
+       «Galería»), «Recibido» / «Cambiar» o «Revisado». Se suben con virtual_documento mientras la visita no empieza; en la sala el inspector los usa
+       o los toma de nuevo. Sin el SQL 186, nada de esto aparece.
+     · Pantalla de espera en una sola pantalla, como la bienvenida: la cámara toma el alto que queda, la lista va en dos columnas y «Salir» siempre a la vista. -->
 <!-- V28.6 · 10/12/2026 · SQL 183: equipos y varios vehículos. Los textos dicen «equipo» o «vehículo» según cada bien (riesgos[].bien de SIRIUS_VIRTUAL.bien):
      «Tu equipo» en la bienvenida y «del equipo …» / «de los vehículos …» en la firma. Sin el SQL 183, «vehículo» como antes. -->
 <!-- V28.5 · 10/12/2026 · prueba de las 22:30: bienvenida en una pantalla y firma más alta.
@@ -162,6 +174,34 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
 .call .top .porterm{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-top:8px;max-width:calc(100% - 104px);background:#ffd36a;color:#1d1600;border-radius:12px;padding:6px 12px;font-size:13.5px;font-weight:700}
 .call .top .porterm b{font-weight:900}.call .hud.ancho .top .porterm{max-width:none}
 @media (orientation:landscape) and (max-height:520px){.firma canvas{max-width:min(560px,calc(36vh * 2.4))}.firma .k,.firma .muted{display:none}}
+/* V28.7: la cámara completa en la llamada y los documentos antes de la cita */
+.call.cuadro:not(.conv) video.yo{object-fit:contain}
+/* V28.7 · documentos como en el autoagendamiento: barra inferior «Mi inspección · Documentos» y filas con «Fotografiar» */
+#app.connav main.ini .pie{bottom:var(--navh,58px);padding-bottom:8px}
+.nav{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);background:#fff}
+.nav button{border:0;background:#fff;padding:8px 0 9px;font:800 12px Mulish,Arial;color:var(--muted);position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.nav button i{font-style:normal;font-size:17px;line-height:1}.nav button.on{color:var(--p)}
+.nav .bdg{position:absolute;top:3px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:#c62828;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;padding:0 5px}
+.doc{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.doc .ic{width:44px;height:44px;border-radius:10px;background:var(--soft);display:grid;place-items:center;overflow:hidden;flex:none;font-size:20px}.doc .ic img{width:100%;height:100%;object-fit:cover}
+.doc>div{flex:1;min-width:0}.doc b{display:block;font-size:15px;line-height:1.3}.doc small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
+.doc .der{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}.doc .lnk{border:0;background:none;color:var(--p);font:800 12.5px Mulish,Arial;padding:0;cursor:pointer}
+.doc .btn{width:auto;margin:0;padding:9px 14px;min-height:40px;font-size:14px;box-shadow:none}
+.chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:900;white-space:nowrap}.c-r{background:#e8eef6;color:#3d5a80}.c-a{background:var(--okbg);color:var(--ok)}
+.docs-h{font-size:12.5px;font-weight:900;letter-spacing:.6px;color:var(--muted);margin:14px 0 0;text-transform:uppercase}
+.recuerda{background:#e8f1fb;color:var(--pd);border-radius:12px;padding:11px 13px;font-size:14px;line-height:1.4;font-weight:700;margin:4px 0 8px}
+.listo{background:var(--okbg);color:var(--ok);border-radius:12px;padding:10px 13px;font-size:14px;font-weight:800;margin:10px 0 0}
+/* V28.7 · pantalla de espera en una sola pantalla (como la bienvenida): la cámara toma el espacio que queda y «Salir» siempre a la vista */
+#app.fijo{height:100vh;height:100dvh;overflow:hidden}
+main.pru{display:flex;flex-direction:column;min-height:0;padding:12px 18px 0}main.pru h1{font-size:20px;margin:0 0 2px}main.pru>p.muted{margin:0 0 6px}
+main.pru .prev{flex:1 1 auto;min-height:120px;max-height:none;aspect-ratio:auto;margin:2px 0 0}
+main.pru .chk{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:8px 0 0}main.pru .chk li{padding:4px 0;border:0;font-size:13.5px;line-height:1.3;gap:8px}main.pru .chk .e{width:20px;height:20px;font-size:11px}
+main.pru .pie{padding:4px 0 calc(10px + env(safe-area-inset-bottom,0px))}main.pru .pie .espera{margin-top:4px}main.pru .pie .btn{margin-top:8px;min-height:48px}main.pru .pie .aviso{margin-top:6px}
+.dcam{position:fixed;inset:0;background:#0d141f;color:#fff;z-index:6}.dcam video,.dcam img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.dcam .marco{position:absolute;border:2px solid #ffffffd9;border-radius:10px;box-shadow:0 0 0 9999px #0000005c;pointer-events:none}
+.dcam .top{position:absolute;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 14px;background:linear-gradient(#000b,#0000)}.dcam .top b{display:block;font-size:18px}.dcam .top span{font-size:14px;opacity:.92}
+.dcam .bot{position:absolute;left:0;right:0;bottom:0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(#0000,#000c);display:flex;gap:10px}
+.dcam .bot .btn{margin-top:0}.dcam .bot .btn2{background:#ffffff26;color:#fff;border-color:#fff8}
 .kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-child{border:0}.kv b{font-weight:800}
 </style>
 </head>
@@ -260,11 +300,14 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
   const cab = () => '<header class="hero"><span class="iso" aria-hidden="true">A</span><b>Aseguradora del Sur</b><span class="t">Inspección virtual</span></header>';
   function pintar() {
     const P = E.pantalla;
-    if (P === 'llamada') return pintarLlamada();
+    if (P === 'llamada') { $app.classList.remove('fijo', 'connav'); return pintarLlamada(); }
     document.body.style.overflow = '';
     if (P === 'cargando') { $app.innerHTML = cab() + '<main><p class="muted">Cargando tu inspección virtual…</p></main>'; return; }
     if (P === 'error') { $app.innerHTML = cab() + '<main><h1>No pudimos abrir tu inspección</h1><p>' + esc(E.error) + '</p><p class="muted">Si crees que es un error, escribe a Aseguradora del Sur para que te envíen un enlace nuevo.</p></main>'; return; }
+    $app.classList.toggle('fijo', P === 'prueba'); $app.classList.toggle('connav', (P === 'inicio' || P === 'docs') && conDocs());   /* V28.7 */
     if (P === 'inicio') return pintarInicio();
+    if (P === 'docs') return pintarDocs();
+    if (P === 'doccam') return pintarDocCam();
     if (P === 'prueba') return pintarPrueba();
     if (P === 'fin') return pintarFin();
     if (P === 'salio') { $app.innerHTML = cab() + '<main><h1>Saliste de la llamada</h1><p>Puedes volver a entrar mientras la sala esté abierta' + (D && D.ventana ? ' (hasta las ' + esc(hhmm(D.ventana.cierra)) + ')' : '') + '.</p>' + (E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '') + '<button class="btn" id="bVolver">Volver a entrar</button></main>';
@@ -292,10 +335,80 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
       (abierta ? '' : '<div class="aviso">La sala abre a las ' + esc(hhmm(va.abre)) + '. Esta página se actualiza sola.</div>') +
       (E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '') +
       '<button class="btn" id="bEntrar"' + (abierta && (E.acepta || ya) ? '' : ' disabled') + '>Entrar a la llamada</button>' +
-      '<p class="nota">Si se corta, vuelve a abrir este mismo enlace.' + (va.cierra ? ' Válido hasta ' + (hoy(va.cierra) ? 'hoy ' : '') + esc(hhmm(va.cierra)) + '.' : '') + '</p></div></main>';
+      '<p class="nota">Si se corta, vuelve a abrir este mismo enlace.' + (va.cierra ? ' Válido hasta ' + (hoy(va.cierra) ? 'hoy ' : '') + esc(hhmm(va.cierra)) + '.' : '') + '</p></div></main>' + barraDocs('inicio');   /* V28.7 */
     const cb = document.getElementById('cAcepta'); cb.onchange = () => { E.acepta = cb.checked; pintar(); };
+    enlazarBarra();
     document.getElementById('bEntrar').onclick = () => entrar();
   }
+  // ---------------- V28.7 · documentos antes de la cita (virtual_documentos · SIRIUS_VIRTUAL.documentosAntes) ----------------
+  const DOCS = () => (D && D.documentos) || {};
+  const TXD = (k, def) => { const t = DOCS().textos || {}; return t[k] != null && t[k] !== '' ? String(t[k]) : def; };
+  function docsLista() { const d = DOCS(); if (!d.activo) return []; const sub = d.subidos || [];
+    const orden = ((D && D.riesgos) || []).map((r) => String(r.id)), pos = (rid) => { const i = orden.indexOf(String(rid)); return i < 0 ? 99 : i; };   /* en el orden de los bienes de la visita */
+    return (d.pasos || []).map((x, i) => { const u = sub.filter((y) => y.paso === x.paso && String(y.riesgo) === String(x.riesgo)).pop(); return Object.assign({}, x, { estado: u ? u.estado : '', _i: i }); })
+      .sort((a, b) => pos(a.riesgo) - pos(b.riesgo) || a._i - b._i); }
+  const conDocs = () => { const d = DOCS(); return !!(d.activo && d.permitido && (d.pasos || []).length); };
+  const pendDocs = () => docsLista().filter((x) => !x.estado).length;
+  // barra inferior como la del autoagendamiento: «Mi inspección» y «Documentos» con el número de pendientes
+  function barraDocs(act) { if (!conDocs()) return ''; const n = pendDocs(), b = (id, ic, txt, extra) => '<button type="button" data-nav="' + id + '"' + (act === id ? ' class="on" aria-current="page"' : '') + '><i aria-hidden="true">' + ic + '</i>' + esc(txt) + (extra || '') + '</button>';
+    return '<nav class="nav" aria-label="Secciones">' + b('inicio', '◉', TXD('navInicio', 'Mi inspección')) + b('docs', '▤', TXD('navDocumentos', 'Documentos'), n ? '<span class="bdg" aria-label="' + n + ' pendientes">' + n + '</span>' : '') + '</nav>'; }
+  function enlazarBarra() { $app.querySelectorAll('[data-nav]').forEach((x) => { x.onclick = () => { E.aviso = ''; E.pantalla = x.getAttribute('data-nav'); pintar(); window.scrollTo(0, 0); }; }); }
+  // {fecha}, {hora} e {inspector} en los textos de documentosAntes
+  const conDatos = (t) => { const v = (D && D.visita) || {}; return String(t).replace(/\{fecha\}/g, hoy(v.inicio) ? 'hoy' : 'el ' + fecha(v.inicio)).replace(/\{hora\}/g, hhmm(v.inicio)).replace(/\{inspector\}/g, v.inspector || 'el inspector'); };
+  function pintarDocs() { if (!conDocs()) { E.pantalla = 'inicio'; return pintar(); }
+    const L = docsLista(), R = (D && D.riesgos) || [], n = pendDocs(), M = E.docMini || {};
+    const nomR = (rid) => { const r = R.find((x) => String(x.id) === String(rid)); return r ? vehTxt(r) || ('Tu ' + bienDe(r).uno) : ''; };
+    let html = cab() + '<main><h1>' + esc(TXD('titulo', 'Adelanta tus documentos')) + '</h1>' +
+      '<div class="recuerda" role="note">' + esc(conDatos(TXD('recordatorio', 'Tu inspección sigue en pie: {fecha} a las {hora} entra a la llamada con {inspector}. Adelantar tus documentos solo hace más corta la llamada.'))) + '</div>' +
+      '<p class="muted">' + esc(TXD('texto', 'Si quieres, toma ahora las fotos de tus documentos. En la llamada el inspector las revisa contigo.')) + '</p>';
+    let rAnt = null;
+    L.forEach((x, i) => { if (R.length > 1 && x.riesgo !== rAnt) { rAnt = x.riesgo; html += '<p class="docs-h">' + esc(nomR(x.riesgo)) + '</p>'; }
+      const mini = M[x.riesgo + '|' + x.paso], der = !x.estado ? '<button class="btn" data-dc="' + i + '">' + esc(TXD('boton', 'Fotografiar')) + '</button>'
+        : x.estado === 'Usado' ? '<span class="chip c-a">' + esc(TXD('usado', 'Revisado')) + '</span>'
+        : '<span class="chip c-r">' + esc(TXD('listo', 'Recibido')) + '</span><button class="lnk" data-dc="' + i + '">' + esc(TXD('cambiar', 'Cambiar')) + '</button>';
+      html += '<div class="doc"><span class="ic">' + (mini ? '<img src="' + mini + '" alt="">' : '<span aria-hidden="true">📄</span>') + '</span><div><b>' + esc(x.nombre || x.paso) + '</b>' +
+        (x.estado ? '<small>' + esc(x.estado === 'Usado' ? TXD('usadoTexto', 'El inspector ya lo revisó') : TXD('listoTexto', 'El inspector lo revisará en la llamada')) + '</small>' : '') + '</div><div class="der">' + der + '</div></div>'; });
+    if (!n) html += '<div class="listo">' + esc(conDatos(TXD('completos', 'Listo: llegaron todos tus documentos. Te esperamos {fecha} a las {hora} en la llamada.'))) + '</div>';
+    html += '<p class="muted small" style="margin-top:12px">' + esc(TXD('nota', 'El documento dentro del marco, con buena luz y sin reflejos. Tus documentos se usan solo para tu inspección.')) + '</p>' +
+      (E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '') + (E.docBusy ? '<p class="espera"><span class="dot"></span>Enviando…</p>' : '') + '</main>' + barraDocs('docs');
+    $app.innerHTML = html; enlazarBarra();
+    $app.querySelectorAll('[data-dc]').forEach((x) => { x.onclick = () => abrirDocCam(L[Number(x.getAttribute('data-dc'))]); }); }
+  // cámara del documento: el video completo y el marco del documento (proporción 1,6) dentro del cuadro de la cámara
+  async function abrirDocCam(x) { if (!x || E.docBusy) return; E.aviso = '';
+    try { if (!E.dcam) { E.dcam = await abrirCamara(false); zoomMinimo(E.dcam); } } catch (e) { E.aviso = sinCamara(); pintar(); return; }
+    E.docX = x; E.docFoto = null; E.pantalla = 'doccam'; pintar(); }
+  function cerrarDocCam() { (E.dcam ? E.dcam.getTracks() : []).forEach((t) => t.stop()); E.dcam = null; E.docFoto = null; }
+  function marcoDoc(W, H, vw, vh) { const s0 = Math.min(W / vw, H / vh), w0 = vw * s0, h0 = vh * s0, k = holgura(true); let w = w0 * k, h = w / 1.6; if (h > h0 * k) { h = h0 * k; w = h * 1.6; }
+    return { x: (W - w) / 2, y: (H - h) / 2, w, h, s0, ox: (W - w0) / 2, oy: (H - h0) / 2 }; }
+  function pintarDocCam() { const x = E.docX || {}, f = E.docFoto;
+    $app.innerHTML = '<div class="dcam" id="dcam">' + (f ? '<img src="' + f.url + '" alt="Foto del documento">' : '<video id="vDoc" muted playsinline autoplay></video><div id="dMarco"></div>') +
+      '<div class="top"><b>' + esc(x.nombre || 'Documento') + '</b><span>' + esc(f ? '¿Se lee bien todo el documento?' : 'Pon el documento dentro del marco, con buena luz y sin reflejos.') + '</span></div>' +
+      '<div class="bot">' + (f ? '<button class="btn btn2" id="dOtra">Tomar otra</button><button class="btn" id="dEnviar">Enviar</button>' : '<button class="btn btn2" id="dCancel">Cancelar</button>' +
+        '<label class="btn btn2">' + esc(TXD('galeria', 'Galería')) + '<input type="file" accept="image/*" id="dGal" hidden></label><button class="btn" id="dTomar">' + esc(TXD('tomar', 'Tomar foto')) + '</button>') + '</div></div>';
+    if (f) { document.getElementById('dOtra').onclick = () => { E.docFoto = null; pintar(); };
+      document.getElementById('dEnviar').onclick = () => { const b = E.docFoto; cerrarDocCam(); E.pantalla = 'docs'; (E.docMini = E.docMini || {})[x.riesgo + '|' + x.paso] = b.url; subirDoc(x, b.blob, { fuente: b.fuente || 'cámara', ancho: b.ancho, alto: b.alto }); }; return; }
+    document.getElementById('dGal').onchange = (ev) => { const a = ev.target.files && ev.target.files[0]; if (a) docDeGaleria(x, a); };
+    const v = document.getElementById('vDoc'); v.srcObject = E.dcam; v.play().catch(() => {});
+    const pinta = () => { const el = document.getElementById('dcam'), m = document.getElementById('dMarco'); if (!el || !m || !v.videoWidth) return; const c = marcoDoc(el.clientWidth, el.clientHeight, v.videoWidth, v.videoHeight);
+      m.innerHTML = '<div class="marco" style="left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px"></div>'; };
+    v.onloadedmetadata = pinta; v.onresize = pinta; setTimeout(pinta, 300);
+    document.getElementById('dCancel').onclick = () => { cerrarDocCam(); E.pantalla = 'docs'; pintar(); };
+    document.getElementById('dTomar').onclick = () => { const el = document.getElementById('dcam'); if (!v.videoWidth) return; const c = marcoDoc(el.clientWidth, el.clientHeight, v.videoWidth, v.videoHeight);
+      const sx = Math.max(0, (c.x - c.ox) / c.s0), sy = Math.max(0, (c.y - c.oy) / c.s0), sw = Math.min(v.videoWidth - sx, c.w / c.s0), sh = Math.min(v.videoHeight - sy, c.h / c.s0), k = Math.min(1, 1920 / Math.max(sw, sh));
+      const cv = document.createElement('canvas'); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k); cv.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      cv.toBlob((b) => { if (!b) return; E.docFoto = { blob: b, url: URL.createObjectURL(b), ancho: cv.width, alto: cv.height }; pintar(); }, 'image/jpeg', 0.88); }; }
+  // de la galería: se reduce a 1920 px por el lado mayor
+  function docDeGaleria(x, archivo) { const url = URL.createObjectURL(archivo), im = new Image();
+    im.onload = () => { const k = Math.min(1, 1920 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); cv.toBlob((b) => { if (!b) return; E.docFoto = { blob: b, url: URL.createObjectURL(b), ancho: cv.width, alto: cv.height, fuente: 'galería' }; E.pantalla = 'doccam'; pintar(); }, 'image/jpeg', 0.88); };
+    im.onerror = () => { URL.revokeObjectURL(url); E.aviso = 'No se pudo abrir esa imagen. Elige una foto (JPG o PNG).'; E.pantalla = 'docs'; cerrarDocCam(); pintar(); }; im.src = url; }
+  async function subirDoc(x, blob, meta) { if (E.docBusy) return; E.docBusy = true; E.aviso = ''; pintar(); const id = uid(), ruta = 'portal/' + TOK + '/antes-' + id.replace(/[^a-zA-Z0-9-]/g, '') + '.jpg';
+    try { const up = await SB.storage.from('evidencias').upload(ruta, blob, { contentType: 'image/jpeg', upsert: false }); if (up.error && !/exists|Duplicate/i.test(up.error.message || '')) throw new Error('No se pudo subir la foto: ' + (up.error.message || 'sin conexión'));
+      const g = E.gps || {}, r = await rpc('virtual_documento', { p_token: TOK, p_paso: x.paso, p_riesgo: String(x.riesgo || ''), p_ruta: ruta, p_lat: g.lat == null ? null : g.lat, p_lng: g.lng == null ? null : g.lng, p_id_cliente: id,
+        p_meta: Object.assign({ disp: DISP, proporcion: 'marco del documento' }, meta || {}) });
+      if (!r || !r.ok) throw new Error((r && r.mensaje) || 'La base no recibió el documento');
+      await cargar(); } catch (e) { E.aviso = e.message || String(e); }
+    E.docBusy = false; if (E.pantalla === 'docs') pintar(); }
   // V27.3: la pantalla de espera se arma una sola vez y después solo cambian sus textos; antes se rehacía entera con cada lectura del GPS
   //   y cada reintento (cada 5 s), y el video de la cámara se volvía a crear: la pantalla parpadeaba.
   function pintarPrueba() {
@@ -307,9 +420,9 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
       fila(E.gps ? true : E.gpsErr ? false : null, ub) + fila(E.red === 'buena' ? true : E.red === 'mala' ? false : null, E.red === 'buena' ? 'Conexión buena' : E.red === 'mala' ? 'Conexión débil: acércate al wifi o a mejor señal' : 'Revisando la conexión…');
     const av = E.aviso ? '<div class="aviso err">' + esc(E.aviso) + '</div>' : '', esp = '<span class="dot"></span>' + (E.unido ? 'Esperando al inspector…' : 'Conectando con la sala…');
     if (!document.getElementById('pPrueba')) {
-      $app.innerHTML = cab() + '<main id="pPrueba"><h1 id="pTit"></h1><p class="muted">Mientras tanto, revisemos que todo funcione.</p>' +
-        '<div class="prev"><video id="vPrev" muted playsinline autoplay></video></div><ul class="chk" id="pChk"></ul><div id="pAviso"></div><div class="espera" id="pEsp"></div>' +
-        '<button class="btn btn2" id="bSalir">Salir</button></main>';
+      $app.innerHTML = cab() + '<main id="pPrueba" class="pru"><h1 id="pTit"></h1><p class="muted">Mientras tanto, revisemos que todo funcione.</p>' +   /* V28.7: en una sola pantalla */
+        '<div class="prev"><video id="vPrev" muted playsinline autoplay></video></div><ul class="chk" id="pChk"></ul><div class="pie"><div id="pAviso"></div><div class="espera" id="pEsp"></div>' +
+        '<button class="btn btn2" id="bSalir">Salir</button></div></main>';
       document.getElementById('bSalir').onclick = () => salir();
     }
     const pon = (id, html) => { const el = document.getElementById(id); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
@@ -356,7 +469,18 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
   // V28.2: el marco es el mayor rectángulo de la proporción del paso dentro del espacio libre (sin el título arriba ni los botones abajo o a la derecha),
   // medido en la capa de textos (que se gira con el celular en iPhone) y llevado a la pantalla. En horizontal el título queda encima del marco. Antes se limitaba al 62-68 % del alto.
   const MARCO_HOLGURA = { foto: 0.97, documento: 0.9, margen: 8 };
-  function cajaMarco(st) { const el = document.getElementById('call'); const W = (el && el.clientWidth) || window.innerWidth, H = (el && el.clientHeight) || window.innerHeight;
+  // V28.7: con camara.marco = 'cuadro' el video se ve completo y el marco se mide dentro del cuadro de la cámara (no del espacio libre entre los botones)
+  const CAM = () => (D && D.camara) || {};
+  const enCuadro = () => String(CAM().marco || 'pantalla') === 'cuadro';
+  const holgura = (doc) => { const c = CAM(), x = Number(doc ? c.holguraDocumento : c.holguraFoto); return x > 0.3 && x <= 1 ? x : (doc ? MARCO_HOLGURA.documento : MARCO_HOLGURA.foto); };
+  // escala del video en la pantalla: completo (contain) en modo cuadro, recortado (cover) en modo pantalla
+  const escalaVideo = (W, H, vw, vh) => enCuadro() ? Math.min(W / vw, H / vh) : Math.max(W / vw, H / vh);
+  function cajaCuadro(st) { const el = document.getElementById('call'), v = document.getElementById('vYo'); const W = (el && el.clientWidth) || window.innerWidth, H = (el && el.clientHeight) || window.innerHeight;
+    const doc = esDocPaso(st), p = pidePaso(st), rot = giroFoto(), A0 = doc ? 1.6 : (p === 'h' ? 16 / 9 : 9 / 16), A = rot ? 1 / A0 : A0;
+    let vx = 0, vy = 0, vw = W, vh = H; if (v && v.videoWidth) { const s0 = Math.min(W / v.videoWidth, H / v.videoHeight); vw = v.videoWidth * s0; vh = v.videoHeight * s0; vx = (W - vw) / 2; vy = (H - vh) / 2; }
+    const k = holgura(doc), bw = vw * k, bh = vh * k; let w = bw, h = w / A; if (h > bh) { h = bh; w = h * A; }
+    return { x: vx + (vw - w) / 2, y: vy + (vh - h) / 2, w, h, W, H, rot, A0, A }; }
+  function cajaMarco(st) { if (enCuadro()) return cajaCuadro(st); const el = document.getElementById('call'); const W = (el && el.clientWidth) || window.innerWidth, H = (el && el.clientHeight) || window.innerHeight;
     const doc = esDocPaso(st), p = pidePaso(st), rot = giroFoto(), A0 = doc ? 1.6 : (p === 'h' ? 16 / 9 : 9 / 16), A = rot ? 1 / A0 : A0;
     const hd = document.getElementById('hud'), tp = document.getElementById('top'), bt = hd && hd.querySelector('.bot'), ancho = !!(hd && hd.classList.contains('ancho'));
     const HW = rot ? H : W, HH = rot ? W : H, m = MARCO_HOLGURA.margen, topH = tp ? tp.offsetHeight : HH * 0.2;
@@ -368,11 +492,12 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
     return { x: ux - w / 2, y: uy - h / 2, w, h, W, H, rot, A0, A }; }
   // V28.2: el marco y lo que el cliente ve, en fracciones del cuadro de la cámara (el que recibe el inspector, sin espejo), para que la sala los dibuje.
   function marcoCamara(st) { const v = document.getElementById('vYo'); if (!v || !v.videoWidth || !st) return null; const vw = v.videoWidth, vh = v.videoHeight, c = cajaMarco(st),
-      s0 = Math.max(c.W / vw, c.H / vh), ox = (c.W - vw * s0) / 2, oy = (c.H - vh * s0) / 2, r3 = (n) => Math.round(n * 1000) / 1000;
+      s0 = escalaVideo(c.W, c.H, vw, vh), ox = (c.W - vw * s0) / 2, oy = (c.H - vh * s0) / 2, r3 = (n) => Math.round(n * 1000) / 1000;
     const fr = (x, y, w, h) => { let fx = (x - ox) / s0 / vw; const fy = (y - oy) / s0 / vh, fw = w / s0 / vw, fh = h / s0 / vh; if (E.frente) fx = 1 - fx - fw; return { x: r3(fx), y: r3(fy), w: r3(fw), h: r3(fh) }; };
-    return { marco: fr(c.x, c.y, c.w, c.h), vista: fr(0, 0, c.W, c.H), cuadro: vw + 'x' + vh }; }
+    const recorta = (q) => { const x = Math.max(0, q.x), y = Math.max(0, q.y); return { x: r3(x), y: r3(y), w: r3(Math.min(1, q.x + q.w) - x), h: r3(Math.min(1, q.y + q.h) - y) }; };   /* V28.7: con el video completo, lo que el cliente ve es todo el cuadro */
+    return { marco: fr(c.x, c.y, c.w, c.h), vista: recorta(fr(0, 0, c.W, c.H)), cuadro: vw + 'x' + vh }; }
   function modoLlamada() { const el = document.getElementById('call'); if (!el) return;   /* V28.4 */
-    el.classList.toggle('firmando', !!E.firmaAb); el.classList.toggle('conv', !E.firmaAb && !E.paso && !!E.espera); }
+    el.classList.toggle('firmando', !!E.firmaAb); el.classList.toggle('cuadro', enCuadro()); el.classList.toggle('conv', !E.firmaAb && !E.paso && !!E.espera); }
   function faltanDe(p, st, n, L) {   /* V28.4: cuántos pasos faltan contando el actual; null si no se sabe o no es el último vehículo */
     if (!p || E.repetir) return null; if (p.faltan != null && !isNaN(p.faltan)) return p.faltan;
     const R = (D && D.riesgos) || [], r = riesgoDe(p.riesgo);
@@ -436,8 +561,12 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
   // ---------------- cámara, micrófono y ubicación ----------------
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const EN_APP = /FBAN|FBAV|Instagram|Line\/|WhatsApp|GSA\//i.test(navigator.userAgent || '');
-  const VIDEO = (frente) => ({ facingMode: { ideal: frente ? 'user' : 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } });
+  // V28.7: la resolución que se pide a la cámara sale de SIRIUS_VIRTUAL.camara.ancho y .alto (1920 × 1080 si no están); con 1920 × 1440 (4:3) algunos celulares dan más ángulo
+  const VIDEO = (frente) => { const c = (typeof D !== 'undefined' && D && D.camara) || {}, w = Number(c.ancho) > 0 ? Number(c.ancho) : 1920, h = Number(c.alto) > 0 ? Number(c.alto) : 1080; return { facingMode: { ideal: frente ? 'user' : 'environment' }, width: { ideal: w }, height: { ideal: h } }; };
   async function abrirCamara(frente) { return navigator.mediaDevices.getUserMedia({ video: VIDEO(frente), audio: false }); }
+  // V28.7 · camara.zoomMinimo: si la cámara permite zoom y su mínimo es menor que el actual, se abre con el mínimo (más ángulo); si no, nada
+  async function zoomMinimo(st) { try { if (!st || CAM().zoomMinimo === false) return; const t = st.getVideoTracks()[0], cap = t && t.getCapabilities ? t.getCapabilities() : null;
+      if (!cap || !cap.zoom || cap.zoom.min == null) return; const act = (t.getSettings() || {}).zoom; if (act != null && act <= cap.zoom.min) return; await t.applyConstraints({ advanced: [{ zoom: cap.zoom.min }] }); } catch (e) { /* la cámara no lo permite */ } }
   function sinCamara() {
     if (IOS) return EN_APP ? 'Abre este enlace en Safari: toca ⋯ o el ícono de compartir y elige «Abrir en Safari».' : 'Tu iPhone no dejó usar la cámara. Abre el enlace en Safari (iOS 15 o superior) y, en Ajustes › Safari › Cámara y Micrófono, elige «Preguntar» o «Permitir».';
     return EN_APP ? 'Abre este enlace en Chrome: toca ⋮ y elige «Abrir en Chrome».' : 'Este navegador no permite usar la cámara. Abre el enlace en Chrome (Android) o Safari (iPhone).';
@@ -453,6 +582,7 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
         if (!E.mic) { try { E.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false }); } catch (e) { throw new Error(IOS ? 'No diste permiso para el micrófono. En el iPhone: Ajustes › Safari › Micrófono › Permitir.' : 'No pudimos usar el micrófono. Revisa el permiso del navegador y vuelve a intentar.'); } }
       }
     }
+    if (E.cam && E.zoomDe !== E.cam) { E.zoomDe = E.cam; zoomMinimo(E.cam); }   /* V28.7 */
     if (navigator.geolocation && !E.gpsW) { E.gpsW = navigator.geolocation.watchPosition((p) => { E.gps = { lat: p.coords.latitude, lng: p.coords.longitude, prec: Math.round(p.coords.accuracy), t: Date.now() }; E.gpsErr = ''; if (E.pantalla === 'prueba') pintar(); },
       (e) => { E.gpsErr = e && e.code === 1 ? 'no diste permiso' : 'no disponible'; if (E.pantalla === 'prueba') pintar(); }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }); }
     try { const c = navigator.connection; if (c && c.effectiveType) E.red = /2g/.test(c.effectiveType) ? 'mala' : 'buena'; } catch (e) {}
@@ -464,7 +594,7 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
     let nueva = null; try { nueva = await abrirCamara(frente); } catch (e) { nueva = null; }
     if (!nueva) { nueva = await abrirCamara(E.frente); frente = E.frente; }
     if (E.call) await E.call.setInputDevicesAsync({ videoSource: nueva.getVideoTracks()[0] });
-    E.cam = nueva; E.frente = frente; E.linterna = false; pintar();
+    E.cam = nueva; E.frente = frente; E.linterna = false; if (!frente) zoomMinimo(nueva); pintar();
   }
   async function cambiarCamara() { try { await ponerCamara(!E.frente); } catch (e) { aviso('No se pudo cambiar de cámara', 'Vuelve a abrir el enlace si la imagen no aparece', false); } }
   // al volver a la página (iOS detiene la cámara en segundo plano), si la pista terminó se vuelve a abrir
@@ -483,7 +613,7 @@ main.ini .pie .perm{margin:0 0 4px;font-size:12.5px}
   function tomarFoto(st) {
     return new Promise((ok, mal) => {
       const v = document.getElementById('vYo') || document.getElementById('vPrev'); if (!v || !v.videoWidth) return mal(new Error('La cámara no está lista'));
-      const vw = v.videoWidth, vh = v.videoHeight, c0 = cajaMarco(st), sc = Math.max(c0.W / vw, c0.H / vh), ox = (c0.W - vw * sc) / 2, oy = (c0.H - vh * sc) / 2;
+      const vw = v.videoWidth, vh = v.videoHeight, c0 = cajaMarco(st), sc = escalaVideo(c0.W, c0.H, vw, vh), ox = (c0.W - vw * sc) / 2, oy = (c0.H - vh * sc) / 2;
       let sx = (c0.x - ox) / sc, sy = (c0.y - oy) / sc, sw = c0.w / sc, sh = c0.h / sc;
       sx = Math.max(0, sx); sy = Math.max(0, sy); sw = Math.min(sw, vw - sx); sh = Math.min(sh, vh - sy);
       const rot = c0.rot, ow0 = rot ? sh : sw, oh0 = rot ? sw : sh, k = Math.min(1, (esDocPaso(st) ? 1920 : 1600) / Math.max(ow0, oh0)), ow = Math.round(ow0 * k), oh = Math.round(oh0 * k);
